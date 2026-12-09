@@ -8,18 +8,20 @@ import type {
 	recordDeleteResponseSchema,
 	recordDetailsResponseSchema,
 	recordGetParamsSchema,
-	recordKindSchema,
 	recordListItemSchema,
+	recordListParamsSchema,
 	recordListResponseSchema,
 	recordParamsSchema,
 	recordSchema,
+	recordTypeSchema,
 	recordUpdatePayloadSchema,
 	recordUpdateResponseDataSchema,
 	recordUpdateResponseSchema,
 } from "../schemas/record.schema";
 
-export type RecordKind = z.infer<typeof recordKindSchema>;
+export type RecordType = z.infer<typeof recordTypeSchema>;
 export type RecordListItem = z.infer<typeof recordListItemSchema>;
+export type RecordListParams = z.infer<typeof recordListParamsSchema>;
 export type RecordListResponse = z.infer<typeof recordListResponseSchema>;
 export type LineItem = z.infer<typeof lineItemSchema>;
 export type RecordDetails = z.infer<typeof recordSchema>;

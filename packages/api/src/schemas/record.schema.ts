@@ -12,9 +12,9 @@ export const RECORD_CREATED_MESSAGE = "record_created" as const;
 export const RECORD_UPDATED_MESSAGE = "record_updated" as const;
 export const RECORD_DELETED_MESSAGE = "record_deleted" as const;
 
-export const recordKinds = ["expense", "income"] as const;
+export const recordTypes = ["expense", "income"] as const;
 
-export const recordKindSchema = z.enum(recordKinds);
+export const recordTypeSchema = z.enum(recordTypes);
 
 export const lineItemSchema = z.object({
 	id: z.string(),
@@ -31,7 +31,7 @@ export const lineItemSchema = z.object({
 export const recordSchema = z.object({
 	id: z.string(),
 	date: z.date(),
-	kind: recordKindSchema,
+	type: recordTypeSchema,
 	totalAmount: z.number(),
 	lineItems: z.array(lineItemSchema),
 });
@@ -62,20 +62,50 @@ export const recordUpdatePayloadSchema = recordCreatePayloadSchema.extend({
 
 const pageSizeSchema = z.coerce.number().refine(isPageSize);
 
-export const recordListParamsSchema = z.object({
-	kind: recordKindSchema.optional(),
-	budgetId: z.string().optional(),
-	page: pageSchema.default(1),
-	limit: pageSizeSchema.default(DEFAULT_PAGE_SIZE),
-});
+const documentDateParamSchema = z.iso.date();
+
+export const recordUserIdsParamSchema = z
+	.union([z.array(z.string().min(1)), z.string().min(1)])
+	.transform((value) => {
+		const ids = Array.isArray(value) ? value : value.split(",");
+
+		return [
+			...new Set(ids.map((id) => id.trim()).filter((id) => id.length > 0)),
+		];
+	});
+
+export const recordListParamsSchema = z
+	.object({
+		type: recordTypeSchema.optional(),
+		budgetId: z.string().optional(),
+		userIds: recordUserIdsParamSchema.optional(),
+		dateFrom: documentDateParamSchema.optional(),
+		dateTo: documentDateParamSchema.optional(),
+		page: pageSchema.default(1),
+		limit: pageSizeSchema.default(DEFAULT_PAGE_SIZE),
+	})
+	.refine(
+		(value) => {
+			if (value.dateFrom === undefined && value.dateTo === undefined) {
+				return true;
+			}
+
+			if (value.dateFrom === undefined || value.dateTo === undefined) {
+				return false;
+			}
+
+			return value.dateFrom <= value.dateTo;
+		},
+		{ path: ["dateFrom"] },
+	);
 
 export const recordCreateInputSchema = recordCreatePayloadSchema.extend({
-	kind: recordKindSchema,
+	type: recordTypeSchema,
 	budgetId: z.string().optional(),
 });
 
 export const recordUpdateInputSchema = recordUpdatePayloadSchema.extend({
-	kind: recordKindSchema,
+	type: recordTypeSchema,
 });
 
 export const recordCreateResponseDataSchema = z.object({
@@ -100,7 +130,7 @@ export const recordGetParamsSchema = z.object({
 
 export const recordParamsSchema = z.object({
 	id: z.string(),
-	kind: recordKindSchema,
+	type: recordTypeSchema,
 });
 
 export const recordDeleteResponseDataSchema = z.object({

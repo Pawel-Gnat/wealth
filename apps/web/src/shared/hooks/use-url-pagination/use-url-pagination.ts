@@ -4,16 +4,23 @@ import { useSearchParams } from "react-router";
 import {
 	type FilterSchemas,
 	type FilterValues,
-	filterToParam,
 	parseUrlParams,
-	schemaKeys,
-	serializeUrlParam,
-} from "./utils/url-pagination";
+	type UrlParamRelation,
+} from "./helpers/url-pagination";
 
-type WithoutPage<T> = "page" extends keyof T ? never : T;
+const noRelations: readonly UrlParamRelation[] = [];
+
+type FilterUpdates<T extends FilterSchemas<T>> = {
+	[K in keyof FilterValues<T>]?: FilterValues<T>[K] | null;
+};
+
+type ParamUpdates<T extends FilterSchemas<T>> = {
+	page?: number;
+} & FilterUpdates<T>;
 
 export const useUrlPagination = <const T extends FilterSchemas<T>>(
-	schemas: WithoutPage<T>,
+	schemas: T & { page?: never },
+	relations: readonly UrlParamRelation[] = noRelations,
 ) => {
 	const filterSchemas: T = schemas;
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -21,6 +28,7 @@ export const useUrlPagination = <const T extends FilterSchemas<T>>(
 	const { page, filters, normalized } = parseUrlParams(
 		searchParams,
 		filterSchemas,
+		relations,
 	);
 
 	const currentSearch = searchParams.toString();
@@ -32,7 +40,7 @@ export const useUrlPagination = <const T extends FilterSchemas<T>>(
 		setSearchParams(normalizedSearch, { replace: true });
 	}, [currentSearch, normalizedSearch, setSearchParams]);
 
-	const setParams = (values: { page?: number } & Partial<FilterValues<T>>) => {
+	const setParams = (values: ParamUpdates<T>) => {
 		const updates: Array<[string, string | null]> = [];
 
 		if (values.page !== undefined) {
@@ -43,10 +51,17 @@ export const useUrlPagination = <const T extends FilterSchemas<T>>(
 			updates.push(["page", result.data === 1 ? null : String(result.data)]);
 		}
 
-		for (const key of schemaKeys(filterSchemas)) {
+		for (const key in filterSchemas) {
 			if (!Object.hasOwn(values, key)) continue;
 
-			const serialized = filterToParam(filterSchemas, key, values[key]);
+			const value = values[key];
+
+			if (value === null) {
+				updates.push([key, null]);
+				continue;
+			}
+
+			const serialized = filterSchemas[key].serialize(value);
 
 			if (serialized === undefined) return;
 
@@ -55,31 +70,30 @@ export const useUrlPagination = <const T extends FilterSchemas<T>>(
 
 		if (updates.length === 0) return;
 
-		setSearchParams((prev) =>
-			updates.reduce(
-				(params, [key, value]) => serializeUrlParam(params, key, value),
-				new URLSearchParams(prev),
-			),
-		);
+		setSearchParams((prev) => {
+			const params = new URLSearchParams(prev);
+
+			for (const [key, value] of updates) {
+				if (value === null) {
+					params.delete(key);
+				} else {
+					params.set(key, value);
+				}
+			}
+
+			return parseUrlParams(params, filterSchemas, relations).normalized;
+		});
 	};
 
-	const setPage = (value: number) => {
-		const result = pageSchema.safeParse(value);
-
-		if (!result.success) return;
-
-		setSearchParams((prev) =>
-			serializeUrlParam(
-				prev,
-				"page",
-				result.data === 1 ? null : String(result.data),
-			),
-		);
+	const setPage = (page: number) => {
+		const values: ParamUpdates<T> = {};
+		values.page = page;
+		setParams(values);
 	};
 
 	const setFilter = <K extends keyof T & string>(
 		key: K,
-		value: FilterValues<T>[K],
+		value: NonNullable<FilterValues<T>[K]>,
 	) => {
 		const values: Partial<FilterValues<T>> = {};
 		values[key] = value;
@@ -87,7 +101,9 @@ export const useUrlPagination = <const T extends FilterSchemas<T>>(
 	};
 
 	const clearFilter = (key: keyof T & string) => {
-		setSearchParams((prev) => serializeUrlParam(prev, key, null));
+		const values: FilterUpdates<T> = {};
+		values[key] = null;
+		setParams(values);
 	};
 
 	return { page, setPage, filters, setFilter, clearFilter, setParams };
