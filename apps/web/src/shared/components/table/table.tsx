@@ -7,8 +7,11 @@ import {
 	type Updater,
 	useReactTable,
 } from "@tanstack/react-table";
+import { cn } from "cn";
+import type { CSSProperties } from "react";
 import { TableBody, Table as TableUI } from "@/shared/lib/ui/table";
 import type { IconName } from "../icons";
+import { type TableScroll, useTableScroll } from "./hooks/use-table-scroll";
 import { Pagination } from "./pagination";
 import { DataTableEmpty } from "./table-empty";
 import { DataTableHeader } from "./table-header";
@@ -37,6 +40,7 @@ type DataTableProps<TData, TValue> = {
 	pageSize?: number;
 	pageCount?: number;
 	onPaginationChange?: (pagination: { page: number; pageSize: number }) => void;
+	scroll?: TableScroll;
 };
 
 export const Table = <TData, TValue>({
@@ -50,10 +54,13 @@ export const Table = <TData, TValue>({
 	pageSize = DEFAULT_PAGE_SIZE,
 	pageCount,
 	onPaginationChange,
+	scroll,
 }: DataTableProps<TData, TValue>) => {
+	const onSentinelRef = useTableScroll(scroll);
 	const pageIndex = Math.max(0, page - 1);
 	const serverPaged =
 		onPaginationChange !== undefined && pageCount !== undefined;
+	const scrolled = scroll !== undefined;
 	const pagination: PaginationState = {
 		pageIndex,
 		pageSize,
@@ -82,19 +89,54 @@ export const Table = <TData, TValue>({
 						});
 					},
 				}
-			: { getPaginationRowModel: getPaginationRowModel() }),
+			: scrolled
+				? {}
+				: { getPaginationRowModel: getPaginationRowModel() }),
 	});
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="overflow-hidden rounded-md border">
+			<div
+				className={cn(
+					"overflow-hidden rounded-md border",
+					scrolled &&
+						"**:data-[slot=table-container]:max-h-(--table-scroll-height) **:data-[slot=table-container]:overflow-auto",
+				)}
+				style={
+					scroll
+						? ({
+								"--table-scroll-height": `calc(3rem + ${scroll.visibleRowCount} * 2.75rem - 1px)`,
+							} as CSSProperties)
+						: undefined
+				}
+			>
 				<TableUI>
-					<DataTableHeader table={table} />
+					<DataTableHeader
+						table={table}
+						{...(scrolled ? { className: "sticky top-0 z-10" } : {})}
+					/>
 					<TableBody>
 						{isLoading ? (
-							<DataTableSkeletonBody table={table} />
+							<DataTableSkeletonBody
+								table={table}
+								{...(scroll ? { rowCount: scroll.visibleRowCount } : {})}
+							/>
 						) : table.getRowModel().rows.length ? (
-							<DataTableRows table={table} />
+							<>
+								<DataTableRows table={table} />
+								{scroll?.isFetchingNextPage ? (
+									<DataTableSkeletonBody
+										table={table}
+										rowCount={1}
+										rowKeyPrefix="next-skeleton-row"
+									/>
+								) : null}
+								{scroll?.hasNextPage ? (
+									<tr ref={onSentinelRef} aria-hidden>
+										<td colSpan={columns.length} className="h-px p-0" />
+									</tr>
+								) : null}
+							</>
 						) : (
 							<DataTableEmpty
 								colSpan={columns.length}
@@ -106,7 +148,9 @@ export const Table = <TData, TValue>({
 					</TableBody>
 				</TableUI>
 			</div>
-			{!isLoading && data.length > 0 && <Pagination table={table} />}
+			{!isLoading && !scrolled && data.length > 0 && (
+				<Pagination table={table} />
+			)}
 		</div>
 	);
 };

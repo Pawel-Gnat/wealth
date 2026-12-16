@@ -49,7 +49,7 @@ describe("Audits service", () => {
 
 		await expect(
 			auditsService.list(user.id, { actions: [AUTH_EVENTS.signedIn] }),
-		).resolves.toEqual({ data: [] });
+		).resolves.toEqual({ data: [], pagination: {} });
 	});
 
 	it("returns the signed-in user's account audits, newest first", async () => {
@@ -294,5 +294,150 @@ describe("Audits service", () => {
 				entityId: "missing-budget",
 			}),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
+	});
+
+	it("pages account audits without repeating a row", async () => {
+		const user = await createTestUser(usersService, {
+			passwordHash: "hash",
+			emailTag: "audit-cursor-account",
+		});
+		const labels = [
+			"row-0",
+			"row-1",
+			"row-2",
+			"row-3",
+			"row-4",
+			"row-5",
+			"row-6",
+		];
+
+		await db.transaction(async (tx) => {
+			for (const label of labels) {
+				await auditsService.createUserAudit(tx, {
+					userId: user.id,
+					entityId: label,
+					event: AUTH_EVENTS.signedIn,
+					metadata: {},
+				});
+			}
+		});
+
+		const params = {
+			actions: [AUTH_EVENTS.signedIn],
+		};
+		const all = await auditsService.list(user.id, { ...params, limit: 20 });
+		const first = await auditsService.list(user.id, { ...params, limit: 5 });
+		const second = await auditsService.list(user.id, {
+			...params,
+			limit: 5,
+			cursor: first.pagination.next,
+		});
+
+		expect(all.data).toHaveLength(labels.length);
+		expect(all.pagination.next).toBeUndefined();
+		expect(first.pagination.next).toEqual(expect.any(String));
+		expect([...first.data, ...second.data]).toEqual(all.data);
+		expect(second.pagination.next).toBeUndefined();
+	});
+
+	it("keeps the action filter on the next account page", async () => {
+		const user = await createTestUser(usersService, {
+			passwordHash: "hash",
+			emailTag: "audit-cursor-filter",
+		});
+
+		await db.transaction(async (tx) => {
+			for (const label of ["signed-0", "signed-1", "signed-2", "signed-3"]) {
+				await auditsService.createUserAudit(tx, {
+					userId: user.id,
+					entityId: label,
+					event: AUTH_EVENTS.signedIn,
+					metadata: {},
+				});
+				await auditsService.createUserAudit(tx, {
+					userId: user.id,
+					entityId: label.replace("signed", "password"),
+					event: AUTH_EVENTS.passwordUpdated,
+					metadata: {},
+				});
+			}
+		});
+
+		const params = {
+			actions: [AUTH_EVENTS.signedIn],
+		};
+		const all = await auditsService.list(user.id, { ...params, limit: 20 });
+		const first = await auditsService.list(user.id, { ...params, limit: 2 });
+		const second = await auditsService.list(user.id, {
+			...params,
+			limit: 2,
+			cursor: first.pagination.next,
+		});
+
+		expect(all.data).toHaveLength(4);
+		expect(
+			all.data.every((audit) => audit.event === AUTH_EVENTS.signedIn),
+		).toBe(true);
+		expect([...first.data, ...second.data]).toEqual(all.data);
+		expect(second.pagination.next).toBeUndefined();
+	});
+
+	it("pages budget audits for someone with access", async () => {
+		const owner = await createTestUser(usersService, {
+			passwordHash: "hash",
+			emailTag: "audit-cursor-budget",
+		});
+		const [budget] = await db
+			.insert(budgetTable)
+			.values({ title: "Household", ownerId: owner.id })
+			.returning({ id: budgetTable.id });
+
+		if (!budget) {
+			throw new Error("Expected seeded budget");
+		}
+
+		const titles = ["one", "two", "three", "four", "five", "six"];
+
+		await db.transaction(async (tx) => {
+			for (const title of titles) {
+				await auditsService.createBudgetAudit(tx, {
+					budgetId: budget.id,
+					actorUserId: owner.id,
+					entityId: budget.id,
+					event: BUDGET_EVENTS.created,
+					metadata: { title },
+				});
+			}
+		});
+
+		const params = {
+			actions: [BUDGET_EVENTS.created],
+			entityId: budget.id,
+		};
+		const all = await auditsService.list(owner.id, { ...params, limit: 20 });
+		const first = await auditsService.list(owner.id, { ...params, limit: 5 });
+		const second = await auditsService.list(owner.id, {
+			...params,
+			limit: 5,
+			cursor: first.pagination.next,
+		});
+
+		expect(all.data).toHaveLength(titles.length);
+		expect([...first.data, ...second.data]).toEqual(all.data);
+		expect(second.pagination.next).toBeUndefined();
+	});
+
+	it("rejects a cursor that cannot be decoded", async () => {
+		const user = await createTestUser(usersService, {
+			passwordHash: "hash",
+			emailTag: "audit-cursor-invalid",
+		});
+
+		await expect(
+			auditsService.list(user.id, {
+				actions: [AUTH_EVENTS.signedIn],
+				cursor: "not-a-cursor",
+			}),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	});
 });

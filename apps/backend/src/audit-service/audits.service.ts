@@ -1,8 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ORPCError } from "@orpc/nest";
+import { AUDIT_PAGE_SIZE } from "@repo/api/constants";
 import { AUTH_AUDIT_EVENTS, RECORD_AUDIT_EVENTS } from "@repo/api/events";
-import { auditSchema } from "@repo/api/schemas";
-import type { AuditsParams } from "@repo/api/types";
+import type { AuditsListParams, Cursor } from "@repo/api/types";
 import { hasBudgetAccess } from "@repo/common/permissions";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { DBS } from "../database-service/constants";
@@ -15,22 +15,15 @@ import type {
 	DatabaseTransaction,
 } from "../database-service/types/types";
 import { findBudgetAccess } from "../shared/budget/find-budget-access";
+import {
+	belongsTo,
+	olderThan,
+	readCursor,
+	toAuditPage,
+} from "./helpers/audit-list";
 import type { BudgetAudit, NewAudit, UserAudit } from "./types/audits";
 
 const BUDGET_NOT_FOUND = "Budget not found";
-
-const belongsTo = (actions: readonly string[], group: readonly string[]) =>
-	actions.every((event) => group.includes(event));
-
-const parseAudits = (rows: { createdAt: Date }[]) => ({
-	data: rows.flatMap((row) => {
-		const parsed = auditSchema.safeParse({
-			...row,
-			createdAt: row.createdAt.toISOString(),
-		});
-		return parsed.success ? [parsed.data] : [];
-	}),
-});
 
 @Injectable()
 export class AuditsService {
@@ -64,12 +57,14 @@ export class AuditsService {
 		await tx.insert(budgetAuditsTable).values(entries);
 	}
 
-	async list(userId: string, params: AuditsParams) {
+	async list(userId: string, params: AuditsListParams) {
 		const entityId = "entityId" in params ? params.entityId : undefined;
 		const actions = [...params.actions];
+		const cursor = readCursor(params.cursor);
+		const limit = params.limit ?? AUDIT_PAGE_SIZE;
 
 		if (belongsTo(actions, AUTH_AUDIT_EVENTS)) {
-			return this.listUserAudits(userId, actions);
+			return this.listUserAudits(userId, actions, limit, cursor);
 		}
 
 		if (belongsTo(actions, RECORD_AUDIT_EVENTS)) {
@@ -78,19 +73,23 @@ export class AuditsService {
 					userId,
 					params.budgetId,
 					actions,
+					limit,
+					cursor,
 					entityId,
 				);
 			}
 
-			return this.listUserAudits(userId, actions, entityId);
+			return this.listUserAudits(userId, actions, limit, cursor, entityId);
 		}
 
-		return this.listBudgetAudits(userId, entityId, actions);
+		return this.listBudgetAudits(userId, entityId, actions, limit, cursor);
 	}
 
 	private async listUserAudits(
 		userId: string,
 		actions: string[],
+		limit: number,
+		cursor?: Cursor,
 		entityId?: string,
 	) {
 		const rows = await this.db
@@ -101,17 +100,24 @@ export class AuditsService {
 					eq(userAuditsTable.userId, userId),
 					inArray(userAuditsTable.event, actions),
 					entityId ? eq(userAuditsTable.entityId, entityId) : undefined,
+					cursor ? olderThan(userAuditsTable.id, cursor) : undefined,
 				),
 			)
-			.orderBy(desc(userAuditsTable.createdAt), desc(userAuditsTable.id));
+			.orderBy(desc(userAuditsTable.id))
+			.limit(limit + 1);
 
-		return parseAudits(rows.map((row) => ({ ...row, actorId: row.userId })));
+		return toAuditPage(
+			rows.map((row) => ({ ...row, actorId: row.userId })),
+			limit,
+		);
 	}
 
 	private async listBudgetAudits(
 		userId: string,
 		budgetId: string | undefined,
 		actions: string[],
+		limit: number,
+		cursor?: Cursor,
 		recordId?: string,
 	) {
 		if (!budgetId) {
@@ -131,12 +137,15 @@ export class AuditsService {
 					eq(budgetAuditsTable.budgetId, budgetId),
 					inArray(budgetAuditsTable.event, actions),
 					recordId ? eq(budgetAuditsTable.entityId, recordId) : undefined,
+					cursor ? olderThan(budgetAuditsTable.id, cursor) : undefined,
 				),
 			)
-			.orderBy(desc(budgetAuditsTable.createdAt), desc(budgetAuditsTable.id));
+			.orderBy(desc(budgetAuditsTable.id))
+			.limit(limit + 1);
 
-		return parseAudits(
+		return toAuditPage(
 			rows.map((row) => ({ ...row, actorId: row.actorUserId })),
+			limit,
 		);
 	}
 }

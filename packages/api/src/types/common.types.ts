@@ -1,3 +1,8 @@
+import type { z } from "zod";
+import type { cursorSchema } from "../schemas/common.schema";
+
+export type Cursor = z.infer<typeof cursorSchema>;
+
 export type ApiResponse<T> = {
 	data: T;
 };
