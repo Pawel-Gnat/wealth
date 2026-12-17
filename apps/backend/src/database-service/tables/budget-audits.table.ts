@@ -24,5 +24,6 @@ export const budgetAuditsTable = pgTable(
 			table.createdAt,
 			table.id,
 		),
+		index("budget_audits_budget_id_id_idx").on(table.budgetId, table.id),
 	],
 );

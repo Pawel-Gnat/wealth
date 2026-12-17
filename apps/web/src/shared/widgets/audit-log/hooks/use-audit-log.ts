@@ -26,16 +26,17 @@ export const useAuditLog = (params: AuditsParams) => {
 	});
 
 	const fetchNextPage = query.fetchNextPage;
-	const onLoadMore = useCallback(() => {
-		void fetchNextPage()
-			.then((result) => {
-				if (result.isFetchNextPageError) {
-					toast.error(t("error.title", { ns: "audits" }));
-				}
-			})
-			.catch(() => {
-				toast.error(t("error.title", { ns: "audits" }));
-			});
+	const onLoadMore = useCallback(async () => {
+		try {
+			const result = await fetchNextPage();
+
+			if (result.isFetchNextPageError) {
+				throw result.error;
+			}
+		} catch (error) {
+			toast.error(t("error.title", { ns: "audits" }));
+			throw error;
+		}
 	}, [fetchNextPage, t]);
 
 	return {

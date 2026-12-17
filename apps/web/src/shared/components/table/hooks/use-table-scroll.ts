@@ -1,23 +1,17 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
 
 export type TableScroll = {
 	visibleRowCount: number;
 	hasNextPage: boolean;
 	isFetchingNextPage: boolean;
-	onLoadMore: () => void;
+	onLoadMore: () => void | Promise<void>;
 };
 
 export const useTableScroll = (scroll: TableScroll | undefined) => {
-	const loadMoreArmedRef = useRef(true);
+	const blockedAfterErrorRef = useRef(false);
 	const hasNextPage = scroll?.hasNextPage ?? false;
 	const isFetchingNextPage = scroll?.isFetchingNextPage ?? false;
 	const onLoadMore = scroll?.onLoadMore;
-
-	useEffect(() => {
-		if (!hasNextPage) {
-			loadMoreArmedRef.current = true;
-		}
-	}, [hasNextPage]);
 
 	return useCallback(
 		(node: HTMLTableRowElement | null) => {
@@ -31,16 +25,17 @@ export const useTableScroll = (scroll: TableScroll | undefined) => {
 					const isVisible = entries.some((entry) => entry.isIntersecting);
 
 					if (!isVisible) {
-						loadMoreArmedRef.current = true;
+						blockedAfterErrorRef.current = false;
 						return;
 					}
 
-					if (!loadMoreArmedRef.current) {
+					if (blockedAfterErrorRef.current) {
 						return;
 					}
 
-					loadMoreArmedRef.current = false;
-					onLoadMore();
+					void Promise.resolve(onLoadMore()).catch(() => {
+						blockedAfterErrorRef.current = true;
+					});
 				},
 				{ root: root instanceof HTMLElement ? root : null },
 			);
