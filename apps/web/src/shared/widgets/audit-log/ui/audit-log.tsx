@@ -1,3 +1,4 @@
+import { AUDIT_PAGE_SIZE } from "@repo/api/constants";
 import type { AuditsParams, User } from "@repo/api/types";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,14 @@ type AuditLogProps = {
 
 export const AuditLog = ({ params, users }: AuditLogProps) => {
 	const { t, i18n } = useTranslation();
-	const { data, isLoading, isError } = useAuditLog(params);
+	const {
+		data,
+		isLoading,
+		isError,
+		hasNextPage,
+		isFetchingNextPage,
+		onLoadMore,
+	} = useAuditLog(params);
 
 	const columns = useMemo(
 		() =>
@@ -39,6 +47,12 @@ export const AuditLog = ({ params, users }: AuditLogProps) => {
 					noResultsTitle={t("empty.title", { ns: "audits" })}
 					noResultsDescription={t("empty.description", { ns: "audits" })}
 					noResultsIcon="history"
+					scroll={{
+						visibleRowCount: AUDIT_PAGE_SIZE,
+						hasNextPage,
+						isFetchingNextPage,
+						onLoadMore,
+					}}
 				/>
 			)}
 		</Card>

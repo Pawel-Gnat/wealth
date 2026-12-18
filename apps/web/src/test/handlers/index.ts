@@ -22,6 +22,8 @@ export {
 	getAuditsEmptyHandler,
 	getAuditsErrorHandler,
 	getAuditsLoadingHandler,
+	getAuditsNextPageErrorHandler,
+	getAuditsNextPageHandler,
 } from "./audits";
 export { MOCK_BUDGET_ID, MOCK_MEMBER_BUDGET_ID } from "./budgets";
 export {

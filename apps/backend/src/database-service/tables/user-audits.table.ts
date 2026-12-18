@@ -20,5 +20,6 @@ export const userAuditsTable = pgTable(
 			table.createdAt,
 			table.id,
 		),
+		index("user_audits_user_id_id_idx").on(table.userId, table.id),
 	],
 );

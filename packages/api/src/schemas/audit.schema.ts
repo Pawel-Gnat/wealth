@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+	AUDIT_PAGE_SIZE,
+	MAX_PAGE_SIZE,
+} from "../constants/pagination.constant";
+import {
 	AUTH_AUDIT_EVENTS,
 	AUTH_EVENTS,
 	BUDGET_AUDIT_EVENTS,
@@ -7,7 +11,7 @@ import {
 	RECORD_AUDIT_EVENTS,
 	RECORD_EVENTS,
 } from "../events";
-import { apiPayload } from "./common.schema";
+import { apiCursorPaginatedPayload, cursorSchema } from "./common.schema";
 import { lineItemSchema } from "./record.schema";
 
 const auditLineItemSchema = lineItemSchema.omit({ id: true });
@@ -86,23 +90,48 @@ export const auditSchema = z.discriminatedUnion("event", [
 	auditEntry(BUDGET_EVENTS.left, memberMetadataSchema),
 ]);
 
-export const auditListResponseSchema = apiPayload(z.array(auditSchema));
+export const auditListResponseSchema = apiCursorPaginatedPayload(auditSchema);
+
+const auditPaginationSchema = {
+	cursor: cursorSchema.shape.id.optional(),
+	limit: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(MAX_PAGE_SIZE)
+		.default(AUDIT_PAGE_SIZE),
+};
+
+const authAuditsFiltersSchema = z.object({
+	actions: z.array(z.enum(AUTH_AUDIT_EVENTS)).min(1),
+});
+
+const budgetRecordAuditsFiltersSchema = z.object({
+	actions: z.array(z.enum(RECORD_AUDIT_EVENTS)).min(1),
+	entityId: z.string().min(1),
+	budgetId: z.string().min(1),
+});
+
+const recordAuditsFiltersSchema = z.object({
+	actions: z.array(z.enum(RECORD_AUDIT_EVENTS)).min(1),
+	entityId: z.string().min(1).optional(),
+});
+
+const budgetAuditsFiltersSchema = z.object({
+	actions: z.array(z.enum(BUDGET_AUDIT_EVENTS)).min(1),
+	entityId: z.string().min(1),
+});
+
+export const auditsFiltersSchema = z.union([
+	authAuditsFiltersSchema,
+	budgetRecordAuditsFiltersSchema,
+	recordAuditsFiltersSchema,
+	budgetAuditsFiltersSchema,
+]);
 
 export const auditsParamsSchema = z.union([
-	z.object({
-		actions: z.array(z.enum(AUTH_AUDIT_EVENTS)).min(1),
-	}),
-	z.object({
-		actions: z.array(z.enum(RECORD_AUDIT_EVENTS)).min(1),
-		entityId: z.string().min(1),
-		budgetId: z.string().min(1),
-	}),
-	z.object({
-		actions: z.array(z.enum(RECORD_AUDIT_EVENTS)).min(1),
-		entityId: z.string().min(1).optional(),
-	}),
-	z.object({
-		actions: z.array(z.enum(BUDGET_AUDIT_EVENTS)).min(1),
-		entityId: z.string().min(1),
-	}),
+	authAuditsFiltersSchema.extend(auditPaginationSchema),
+	budgetRecordAuditsFiltersSchema.extend(auditPaginationSchema),
+	recordAuditsFiltersSchema.extend(auditPaginationSchema),
+	budgetAuditsFiltersSchema.extend(auditPaginationSchema),
 ]);
