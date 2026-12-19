@@ -10,6 +10,7 @@ type NotificationsPanelProps = {
 	isLoading: boolean;
 	isError: boolean;
 	isMarkingAll: boolean;
+	hasUnread: boolean;
 	hasNextPage: boolean;
 	isFetchingNextPage: boolean;
 	onLoadMore: () => void | Promise<void>;
@@ -25,6 +26,7 @@ export const NotificationsPanel = ({
 	isLoading,
 	isError,
 	isMarkingAll,
+	hasUnread,
 	hasNextPage,
 	isFetchingNextPage,
 	onLoadMore,
@@ -38,8 +40,7 @@ export const NotificationsPanel = ({
 		onLoadMore,
 		getRoot: notificationsScrollRoot,
 	});
-	const showMarkAll =
-		items.some((item) => item.readAt === null) && !isLoading && !isError;
+	const showMarkAll = hasUnread && !isLoading && !isError;
 
 	return (
 		<>
@@ -65,7 +66,7 @@ export const NotificationsPanel = ({
 						title={t("error.title", { ns: "notifications" })}
 						description={t("error.description", { ns: "notifications" })}
 					/>
-				) : items.length === 0 ? (
+				) : items.length === 0 && !hasNextPage ? (
 					<Empty
 						icon="bell"
 						title={t("empty.title", { ns: "notifications" })}

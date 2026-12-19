@@ -163,6 +163,81 @@ describe("Notifications", () => {
 		).not.toBeInTheDocument();
 	});
 
+	it("shows mark all when an unread notification is outside the loaded page", async () => {
+		server.use(
+			http.get("*/notifications", () =>
+				HttpResponse.json({
+					data: [
+						{
+							...MOCK_NOTIFICATIONS[0],
+							readAt: "2026-10-29T08:00:00.000Z",
+						},
+					],
+					pagination: {},
+					hasUnread: true,
+				}),
+			),
+		);
+
+		await openPanel();
+
+		expect(
+			await screen.findByText(
+				t("budget.member.invited.title", { ns: "notifications" }),
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByText(t("new", { ns: "notifications" })),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole("button", {
+				name: t("mark-all", { ns: "notifications" }),
+			}),
+		).toBeInTheDocument();
+	});
+
+	it("loads the next page when the first page has no visible notifications", async () => {
+		vi.stubGlobal("IntersectionObserver", ImmediateIntersectionObserver);
+		const nextNotification = MOCK_NOTIFICATIONS[0];
+
+		if (!nextNotification) {
+			throw new Error("Expected a notification fixture");
+		}
+
+		server.use(
+			http.get("*/notifications", ({ request }) => {
+				const cursor = new URL(request.url).searchParams.get("cursor");
+
+				if (cursor) {
+					return HttpResponse.json({
+						data: [nextNotification],
+						pagination: {},
+						hasUnread: false,
+					});
+				}
+
+				return HttpResponse.json({
+					data: [],
+					pagination: { next: nextNotification.id },
+					hasUnread: false,
+				});
+			}),
+		);
+
+		await openPanel();
+
+		expect(
+			await screen.findByText(
+				t("budget.member.invited.title", { ns: "notifications" }),
+			),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByText(t("empty.title", { ns: "notifications" })),
+		).not.toBeInTheDocument();
+
+		vi.unstubAllGlobals();
+	});
+
 	it("hides mark all when every notification is read", async () => {
 		server.use(
 			http.get("*/notifications", () =>
