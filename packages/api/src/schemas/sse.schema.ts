@@ -22,6 +22,7 @@ export const notificationReadEventSchema = z.object({
 	type: z.literal("notification-read"),
 	notificationId: z.string().min(1),
 	readAt: z.iso.datetime(),
+	hasUnread: z.boolean(),
 	...sseEnvelope,
 });
 
@@ -29,6 +30,7 @@ export const notificationsReadEventSchema = z.object({
 	type: z.literal("notifications-read"),
 	readAt: z.iso.datetime(),
 	ids: z.array(z.string().min(1)),
+	hasUnread: z.boolean(),
 	...sseEnvelope,
 });
 

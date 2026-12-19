@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-	AUDIT_PAGE_SIZE,
-	MAX_PAGE_SIZE,
-} from "../constants/pagination.constant";
+import { AUDIT_PAGE_SIZE } from "../constants/pagination.constant";
 import {
 	AUTH_AUDIT_EVENTS,
 	AUTH_EVENTS,
@@ -11,7 +8,10 @@ import {
 	RECORD_AUDIT_EVENTS,
 	RECORD_EVENTS,
 } from "../events";
-import { apiCursorPaginatedPayload, cursorSchema } from "./common.schema";
+import {
+	apiCursorPaginatedPayload,
+	cursorPaginationFields,
+} from "./common.schema";
 import { lineItemSchema } from "./record.schema";
 
 const auditLineItemSchema = lineItemSchema.omit({ id: true });
@@ -92,15 +92,7 @@ export const auditSchema = z.discriminatedUnion("event", [
 
 export const auditListResponseSchema = apiCursorPaginatedPayload(auditSchema);
 
-const auditPaginationSchema = {
-	cursor: cursorSchema.shape.id.optional(),
-	limit: z.coerce
-		.number()
-		.int()
-		.min(1)
-		.max(MAX_PAGE_SIZE)
-		.default(AUDIT_PAGE_SIZE),
-};
+const auditPaginationSchema = cursorPaginationFields(AUDIT_PAGE_SIZE);
 
 const authAuditsFiltersSchema = z.object({
 	actions: z.array(z.enum(AUTH_AUDIT_EVENTS)).min(1),

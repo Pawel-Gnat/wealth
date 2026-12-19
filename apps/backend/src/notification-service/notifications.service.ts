@@ -1,14 +1,18 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { ORPCError } from "@orpc/nest";
+import { NOTIFICATION_PAGE_SIZE } from "@repo/api/constants";
+import { toCursorPage } from "@repo/api/helpers";
 import { NOTIFICATION_NOT_FOUND } from "@repo/api/schemas";
 import type {
 	NotificationCreatedEvent,
+	NotificationListParams,
 	NotificationReadEvent,
 	NotificationsReadEvent,
 } from "@repo/api/types";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { ulid } from "ulid";
 import { DBS } from "../database-service/constants";
+import { olderThan, readCursor } from "../database-service/helpers/cursor-page";
 import { notificationsTable } from "../database-service/tables/index";
 import type {
 	Database,
@@ -59,25 +63,40 @@ export class NotificationsService {
 		}
 	}
 
-	async list(userId: string) {
-		const rows = await this.db
-			.select()
-			.from(notificationsTable)
-			.where(eq(notificationsTable.userId, userId))
-			.orderBy(desc(notificationsTable.createdAt), desc(notificationsTable.id));
+	async list(userId: string, params: Partial<NotificationListParams> = {}) {
+		const cursor = readCursor(params.cursor);
+		const limit = params.limit ?? NOTIFICATION_PAGE_SIZE;
+
+		const [rows, hasUnread] = await Promise.all([
+			this.db
+				.select()
+				.from(notificationsTable)
+				.where(
+					and(
+						eq(notificationsTable.userId, userId),
+						cursor ? olderThan(notificationsTable.id, cursor) : undefined,
+					),
+				)
+				.orderBy(desc(notificationsTable.id))
+				.limit(limit + 1),
+			this.hasUnread(userId),
+		]);
+		const { page, pagination } = toCursorPage(rows, limit);
 
 		return {
-			data: rows.flatMap((row) => {
+			data: page.flatMap((row) => {
 				const notification = parseNotification(row);
 				return notification ? [notification] : [];
 			}),
+			pagination,
+			hasUnread,
 		};
 	}
 
 	async markRead(userId: string, id: string) {
 		const existing = await this.findOwn(userId, id);
 		if (existing.readAt) {
-			return { data: { id, readAt: toIso(existing.readAt) } };
+			return this.readResult(userId, id, toIso(existing.readAt));
 		}
 
 		const readAt = new Date();
@@ -95,21 +114,23 @@ export class NotificationsService {
 
 		if (!updated) {
 			const current = await this.findOwn(userId, id);
-			return { data: { id, readAt: toIso(current.readAt ?? readAt) } };
+			return this.readResult(userId, id, toIso(current.readAt ?? readAt));
 		}
 
 		const readAtIso = toIso(readAt);
+		const hasUnread = await this.hasUnread(userId);
 		const event: NotificationReadEvent = {
 			type: "notification-read",
 			id: ulid(),
 			occurredAt: new Date().toISOString(),
 			notificationId: id,
 			readAt: readAtIso,
+			hasUnread,
 		};
 
 		await this.publishBestEffort(userId, event);
 
-		return { data: { id, readAt: readAtIso } };
+		return { data: { id, readAt: readAtIso, hasUnread } };
 	}
 
 	async markAllRead(userId: string) {
@@ -126,22 +147,49 @@ export class NotificationsService {
 			.returning({ id: notificationsTable.id });
 
 		if (updated.length === 0) {
-			return { data: { readAt: null, ids: [] } };
+			return { data: { readAt: null, ids: [], hasUnread: false } };
 		}
 
 		const readAtIso = toIso(readAt);
 		const ids = updated.map((row) => row.id);
+		const hasUnread = await this.hasUnread(userId);
 		const event: NotificationsReadEvent = {
 			type: "notifications-read",
 			id: ulid(),
 			occurredAt: new Date().toISOString(),
 			readAt: readAtIso,
 			ids,
+			hasUnread,
 		};
 
 		await this.publishBestEffort(userId, event);
 
-		return { data: { readAt: readAtIso, ids } };
+		return { data: { readAt: readAtIso, ids, hasUnread } };
+	}
+
+	private async hasUnread(userId: string) {
+		const [row] = await this.db
+			.select({ id: notificationsTable.id })
+			.from(notificationsTable)
+			.where(
+				and(
+					eq(notificationsTable.userId, userId),
+					isNull(notificationsTable.readAt),
+				),
+			)
+			.limit(1);
+
+		return row !== undefined;
+	}
+
+	private async readResult(userId: string, id: string, readAt: string) {
+		return {
+			data: {
+				id,
+				readAt,
+				hasUnread: await this.hasUnread(userId),
+			},
+		};
 	}
 
 	private async findOwn(userId: string, id: string) {

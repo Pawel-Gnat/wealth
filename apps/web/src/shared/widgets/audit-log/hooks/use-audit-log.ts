@@ -5,6 +5,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { controlledAsync } from "@/shared/helpers/controlled-fetch";
+import { loadNextPage } from "@/shared/helpers/load-next-page";
 import { useLoader } from "@/shared/hooks/use-loader";
 import { orpcClient } from "@/shared/lib/orpc/orpc-client";
 import { queryKeys } from "@/shared/lib/tanstack/query-key-factory";
@@ -26,18 +27,13 @@ export const useAuditLog = (params: AuditsParams) => {
 	});
 
 	const fetchNextPage = query.fetchNextPage;
-	const onLoadMore = useCallback(async () => {
-		try {
-			const result = await fetchNextPage();
-
-			if (result.isFetchNextPageError) {
-				throw result.error;
-			}
-		} catch (error) {
-			toast.error(t("error.title", { ns: "audits" }));
-			throw error;
-		}
-	}, [fetchNextPage, t]);
+	const onLoadMore = useCallback(
+		() =>
+			loadNextPage(fetchNextPage, () => {
+				toast.error(t("error.title", { ns: "audits" }));
+			}),
+		[fetchNextPage, t],
+	);
 
 	return {
 		data: query.data?.pages.flatMap((page) => page.data) ?? [],

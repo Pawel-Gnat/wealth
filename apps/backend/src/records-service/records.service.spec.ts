@@ -1425,6 +1425,8 @@ describe("Records service", () => {
 
 			await expect(notificationsService.list(user.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).not.toHaveBeenCalled();
 		});
@@ -1457,6 +1459,8 @@ describe("Records service", () => {
 
 			await expect(notificationsService.list(owner.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).not.toHaveBeenCalled();
 		});
@@ -1486,15 +1490,23 @@ describe("Records service", () => {
 			};
 			await expect(notificationsService.list(owner.id)).resolves.toEqual({
 				data: [expect.objectContaining(created)],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(other.id)).resolves.toEqual({
 				data: [expect.objectContaining(created)],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(member.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			await expect(notificationsService.list(pending.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 
 			publish.mockClear();
@@ -1519,6 +1531,8 @@ describe("Records service", () => {
 					expect.objectContaining(edited),
 					expect.objectContaining(created),
 				],
+				pagination: {},
+				hasUnread: true,
 			});
 			expect(publish).toHaveBeenCalledTimes(2);
 		});
@@ -1576,9 +1590,13 @@ describe("Records service", () => {
 						event: RECORD_EVENTS[kind].created,
 					}),
 				],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(member.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).toHaveBeenCalledTimes(2);
 

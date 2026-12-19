@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type {
+	notificationListParamsSchema,
 	notificationListResponseSchema,
 	notificationMarkAllReadResponseSchema,
 	notificationMarkReadResponseSchema,
@@ -7,6 +8,9 @@ import type {
 } from "../schemas/notification.schema";
 
 export type Notification = z.infer<typeof notificationSchema>;
+export type NotificationListParams = z.infer<
+	typeof notificationListParamsSchema
+>;
 export type NotificationListResponse = z.infer<
 	typeof notificationListResponseSchema
 >;

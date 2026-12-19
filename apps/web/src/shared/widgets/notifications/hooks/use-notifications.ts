@@ -1,15 +1,18 @@
-import type { Notification, NotificationListResponse } from "@repo/api/types";
+import { NOTIFICATION_PAGE_SIZE } from "@repo/api/constants";
+import type { NotificationListResponse } from "@repo/api/types";
 import {
 	hashKey,
+	type InfiniteData,
 	type QueryClient,
+	useInfiniteQuery,
 	useMutation,
-	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "@/shared/components";
 import { controlledAsync } from "@/shared/helpers/controlled-fetch";
+import { loadNextPage } from "@/shared/helpers/load-next-page";
 import { orpcClient } from "@/shared/lib/orpc/orpc-client";
 import type { NotificationSseEvent } from "@/shared/lib/sse";
 import {
@@ -18,30 +21,29 @@ import {
 } from "@/shared/lib/sse";
 import { queryKeys } from "@/shared/lib/tanstack/query-key-factory";
 import {
-	applyNotificationEvent,
-	mergeNotifications,
+	applyNotificationPages,
+	mergeNotificationPages,
 } from "../helpers/apply-notification-event";
 
 const notificationsKey = queryKeys.notifications();
 const notificationsQueryHash = hashKey(notificationsKey);
 
+type NotificationPages = InfiniteData<NotificationListResponse>;
+
 const notificationQueryState = (queryClient: QueryClient) =>
-	queryClient.getQueryState<NotificationListResponse>(notificationsKey);
+	queryClient.getQueryState<NotificationPages>(notificationsKey);
 
 const updateNotifications = (
 	queryClient: QueryClient,
-	updater: (items: Notification[]) => Notification[],
+	updater: (data: NotificationPages) => NotificationPages,
 ) => {
-	queryClient.setQueryData<NotificationListResponse>(
-		notificationsKey,
-		(current) => {
-			if (!current) {
-				return current;
-			}
+	queryClient.setQueryData<NotificationPages>(notificationsKey, (current) => {
+		if (!current) {
+			return current;
+		}
 
-			return { data: updater(current.data) };
-		},
-	);
+		return updater(current);
+	});
 };
 
 export const useNotifications = () => {
@@ -49,13 +51,20 @@ export const useNotifications = () => {
 	const queryClient = useQueryClient();
 	const pendingEvents = useRef<NotificationSseEvent[]>([]);
 
-	const query = useQuery({
+	const query = useInfiniteQuery({
 		queryKey: notificationsKey,
-		queryFn: () => controlledAsync(() => orpcClient.notifications.list()),
+		initialPageParam: undefined as string | undefined,
+		queryFn: ({ pageParam }) =>
+			controlledAsync(() =>
+				orpcClient.notifications.list({
+					limit: NOTIFICATION_PAGE_SIZE,
+					...(pageParam ? { cursor: pageParam } : {}),
+				}),
+			),
+		getNextPageParam: (lastPage) => lastPage.pagination.next,
 		staleTime: Infinity,
 		retry: 1,
 		refetchOnReconnect: false,
-		select: (response) => response.data,
 	});
 
 	useEffect(() => {
@@ -70,8 +79,8 @@ export const useNotifications = () => {
 				return;
 			}
 
-			updateNotifications(queryClient, (items) =>
-				applyNotificationEvent(items, event),
+			updateNotifications(queryClient, (data) =>
+				applyNotificationPages(data, event),
 			);
 		});
 
@@ -102,8 +111,8 @@ export const useNotifications = () => {
 				return;
 			}
 
-			updateNotifications(queryClient, (items) =>
-				mergeNotifications(items, pending),
+			updateNotifications(queryClient, (data) =>
+				mergeNotificationPages(data, pending),
 			);
 		});
 
@@ -118,12 +127,15 @@ export const useNotifications = () => {
 		mutationFn: (id: string) =>
 			controlledAsync(() => orpcClient.notifications.markRead({ id })),
 		onSuccess: (response) => {
-			updateNotifications(queryClient, (items) =>
-				items.map((item) =>
-					item.id === response.data.id
-						? { ...item, readAt: response.data.readAt }
-						: item,
-				),
+			updateNotifications(queryClient, (data) =>
+				applyNotificationPages(data, {
+					type: "notification-read",
+					id: response.data.id,
+					occurredAt: response.data.readAt,
+					notificationId: response.data.id,
+					readAt: response.data.readAt,
+					hasUnread: response.data.hasUnread,
+				}),
 			);
 		},
 		onError: () => {
@@ -135,15 +147,26 @@ export const useNotifications = () => {
 		mutationFn: () =>
 			controlledAsync(() => orpcClient.notifications.markAllRead()),
 		onSuccess: (response) => {
-			const { readAt, ids } = response.data;
-			if (readAt) {
-				const markedIds = new Set(ids);
-				updateNotifications(queryClient, (items) =>
-					items.map((item) =>
-						markedIds.has(item.id) ? { ...item, readAt } : item,
-					),
-				);
-			}
+			const { readAt, ids, hasUnread } = response.data;
+			updateNotifications(queryClient, (data) => {
+				if (!readAt) {
+					return {
+						...data,
+						pages: data.pages.map((page, index) =>
+							index === 0 ? { ...page, hasUnread } : page,
+						),
+					};
+				}
+
+				return applyNotificationPages(data, {
+					type: "notifications-read",
+					id: ids[0] ?? readAt,
+					occurredAt: readAt,
+					readAt,
+					ids,
+					hasUnread,
+				});
+			});
 
 			toast.success(t("toast.success.notifications-updated", { ns: "common" }));
 		},
@@ -152,14 +175,26 @@ export const useNotifications = () => {
 		},
 	});
 
-	const items = query.data ?? [];
+	const fetchNextPage = query.fetchNextPage;
+	const onLoadMore = useCallback(
+		() =>
+			loadNextPage(fetchNextPage, () => {
+				toast.error(t("error.title", { ns: "notifications" }));
+			}),
+		[fetchNextPage, t],
+	);
+
+	const items = query.data?.pages.flatMap((page) => page.data) ?? [];
 
 	return {
 		items,
 		isLoading: query.isPending,
-		isError: query.isError,
+		isError: query.isError && query.data === undefined,
 		isSuccess: query.isSuccess,
-		hasUnread: items.some((item) => item.readAt === null),
+		hasUnread: query.data?.pages[0]?.hasUnread ?? false,
+		hasNextPage: query.hasNextPage,
+		isFetchingNextPage: query.isFetchingNextPage,
+		onLoadMore,
 		markRead: markRead.mutate,
 		markAllRead: markAllRead.mutate,
 		isMarkingAll: markAllRead.isPending,

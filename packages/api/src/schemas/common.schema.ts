@@ -1,9 +1,20 @@
 import { z } from "zod";
+import { MAX_PAGE_SIZE } from "../constants/pagination.constant";
 
 export const pageSchema = z.coerce.number().int().positive();
 
 export const cursorSchema = z.object({
 	id: z.ulid(),
+});
+
+export const cursorPaginationFields = (defaultLimit: number) => ({
+	cursor: cursorSchema.shape.id.optional(),
+	limit: z.coerce
+		.number()
+		.int()
+		.min(1)
+		.max(MAX_PAGE_SIZE)
+		.default(defaultLimit),
 });
 
 export function apiPayload<T extends z.ZodType>(zodSchema: T) {

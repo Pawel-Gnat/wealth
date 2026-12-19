@@ -1,6 +1,7 @@
 import { oc } from "@orpc/contract";
 import {
 	notificationIdParamsSchema,
+	notificationListParamsSchema,
 	notificationListResponseSchema,
 	notificationMarkAllReadResponseSchema,
 	notificationMarkReadResponseSchema,
@@ -8,6 +9,7 @@ import {
 
 export const listNotificationsContract = oc
 	.route({ method: "GET", path: "/notifications" })
+	.input(notificationListParamsSchema)
 	.output(notificationListResponseSchema);
 
 export const markNotificationReadContract = oc

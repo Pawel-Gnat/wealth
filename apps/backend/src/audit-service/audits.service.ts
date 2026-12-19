@@ -6,6 +6,7 @@ import type { AuditsListParams, Cursor } from "@repo/api/types";
 import { hasBudgetAccess } from "@repo/common/permissions";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { DBS } from "../database-service/constants";
+import { olderThan, readCursor } from "../database-service/helpers/cursor-page";
 import {
 	budgetAuditsTable,
 	userAuditsTable,
@@ -15,12 +16,7 @@ import type {
 	DatabaseTransaction,
 } from "../database-service/types/types";
 import { findBudgetAccess } from "../shared/budget/find-budget-access";
-import {
-	belongsTo,
-	olderThan,
-	readCursor,
-	toAuditPage,
-} from "./helpers/audit-list";
+import { belongsTo, toAuditPage } from "./helpers/audit-list";
 import type { BudgetAudit, NewAudit, UserAudit } from "./types/audits";
 
 const BUDGET_NOT_FOUND = "Budget not found";
