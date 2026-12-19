@@ -22,6 +22,9 @@ export const Notifications = () => {
 		isError,
 		isSuccess,
 		hasUnread,
+		hasNextPage,
+		isFetchingNextPage,
+		onLoadMore,
 		markRead,
 		markAllRead,
 		isMarkingAll,
@@ -49,6 +52,10 @@ export const Notifications = () => {
 					isLoading={isLoading}
 					isError={isError}
 					isMarkingAll={isMarkingAll}
+					hasUnread={hasUnread}
+					hasNextPage={hasNextPage}
+					isFetchingNextPage={isFetchingNextPage}
+					onLoadMore={onLoadMore}
 					onMarkAllRead={() => markAllRead()}
 					onSelect={(item) => {
 						setOpen(false);

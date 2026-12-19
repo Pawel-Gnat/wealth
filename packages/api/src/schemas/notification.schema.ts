@@ -1,6 +1,11 @@
 import { z } from "zod";
+import { NOTIFICATION_PAGE_SIZE } from "../constants/pagination.constant";
 import { BUDGET_EVENTS, RECORD_EVENTS } from "../events";
-import { apiPayload } from "./common.schema";
+import {
+	apiCursorPaginatedPayload,
+	apiPayload,
+	cursorPaginationFields,
+} from "./common.schema";
 
 export const NOTIFICATION_NOT_FOUND = "Notification not found" as const;
 
@@ -50,9 +55,15 @@ export const notificationSchema = z.discriminatedUnion("event", [
 	budgetNotification(RECORD_EVENTS.income.deleted),
 ]);
 
-export const notificationListResponseSchema = apiPayload(
-	z.array(notificationSchema),
+export const notificationListParamsSchema = z.object(
+	cursorPaginationFields(NOTIFICATION_PAGE_SIZE),
 );
+
+export const notificationListResponseSchema = apiCursorPaginatedPayload(
+	notificationSchema,
+).extend({
+	hasUnread: z.boolean(),
+});
 
 export const notificationIdParamsSchema = z.object({
 	id: z.string().min(1),
@@ -62,6 +73,7 @@ export const notificationMarkReadResponseSchema = apiPayload(
 	z.object({
 		id: z.string().min(1),
 		readAt: z.iso.datetime(),
+		hasUnread: z.boolean(),
 	}),
 );
 
@@ -69,5 +81,6 @@ export const notificationMarkAllReadResponseSchema = apiPayload(
 	z.object({
 		readAt: z.iso.datetime().nullable(),
 		ids: z.array(z.string().min(1)),
+		hasUnread: z.boolean(),
 	}),
 );

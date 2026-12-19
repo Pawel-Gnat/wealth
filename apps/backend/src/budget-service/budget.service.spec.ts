@@ -1504,15 +1504,23 @@ describe("Budget service", () => {
 						readAt: null,
 					}),
 				],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(owner.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			await expect(notificationsService.list(pending.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			await expect(notificationsService.list(soloOwner.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).toHaveBeenCalledOnce();
 		});
@@ -1538,6 +1546,8 @@ describe("Budget service", () => {
 
 			await expect(notificationsService.list(member.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).not.toHaveBeenCalled();
 		});
@@ -1579,15 +1589,23 @@ describe("Budget service", () => {
 						readAt: null,
 					}),
 				],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(owner.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			await expect(notificationsService.list(pending.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			await expect(notificationsService.list(soloOwner.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).toHaveBeenCalledOnce();
 		});
@@ -1620,12 +1638,18 @@ describe("Budget service", () => {
 			};
 			await expect(notificationsService.list(owner.id)).resolves.toEqual({
 				data: [expect.objectContaining(expected)],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(other.id)).resolves.toEqual({
 				data: [expect.objectContaining(expected)],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(member.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).toHaveBeenCalledTimes(2);
 		});
@@ -1667,12 +1691,18 @@ describe("Budget service", () => {
 						readAt: null,
 					}),
 				],
+				pagination: {},
+				hasUnread: true,
 			});
 			await expect(notificationsService.list(member.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			await expect(notificationsService.list(invitee.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).toHaveBeenCalledOnce();
 		});
@@ -1736,6 +1766,8 @@ describe("Budget service", () => {
 			).toHaveLength(1);
 			await expect(notificationsService.list(owner.id)).resolves.toEqual({
 				data: [],
+				pagination: {},
+				hasUnread: false,
 			});
 			expect(publish).toHaveBeenCalledTimes(3);
 		});

@@ -12,9 +12,14 @@ export class NotificationsController {
 
 	@Implement(rpcContract.notifications.list)
 	listNotificationsRpc() {
-		return implement(rpcContract.notifications.list).handler(({ context }) => {
-			return this.notificationsService.list(userIdFromRequest(context.request));
-		});
+		return implement(rpcContract.notifications.list).handler(
+			({ context, input }) => {
+				return this.notificationsService.list(
+					userIdFromRequest(context.request),
+					input,
+				);
+			},
+		);
 	}
 
 	@Implement(rpcContract.notifications.markRead)

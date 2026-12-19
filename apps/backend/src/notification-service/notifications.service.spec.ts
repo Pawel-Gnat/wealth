@@ -71,6 +71,8 @@ describe("Notifications service", () => {
 
 		await expect(notificationsService.list(user.id)).resolves.toEqual({
 			data: [],
+			pagination: {},
+			hasUnread: false,
 		});
 		expect(publish).not.toHaveBeenCalled();
 	});
@@ -143,6 +145,8 @@ describe("Notifications service", () => {
 
 		const listed = await notificationsService.list(user.id);
 
+		expect(listed.pagination).toEqual({});
+		expect(listed.hasUnread).toBe(true);
 		expect(listed.data.map((notification) => notification.event)).toEqual([
 			RECORD_EVENTS.expense.created,
 			BUDGET_EVENTS.updated,
@@ -167,7 +171,49 @@ describe("Notifications service", () => {
 
 		await expect(notificationsService.list(user.id)).resolves.toEqual({
 			data: [],
+			pagination: {},
+			hasUnread: true,
 		});
+	});
+
+	it("returns the next page and keeps hasUnread when only an older row is unread", async () => {
+		const user = await createTestUser(usersService, {
+			passwordHash: "hash",
+			emailTag: "notification-cursor",
+		});
+
+		await db.transaction((tx) =>
+			notificationsService.create(
+				tx,
+				Array.from({ length: 6 }, () => ({
+					userId: user.id,
+					event: BUDGET_EVENTS.updated,
+					metadata: budgetMetadata,
+				})),
+			),
+		);
+
+		const newest = await notificationsService.list(user.id);
+		expect(newest.data).toHaveLength(5);
+		expect(newest.pagination.next).toEqual(expect.any(String));
+		expect(newest.hasUnread).toBe(true);
+
+		for (const notification of newest.data) {
+			await notificationsService.markRead(user.id, notification.id);
+		}
+
+		const first = await notificationsService.list(user.id);
+		const second = await notificationsService.list(user.id, {
+			cursor: first.pagination.next,
+		});
+
+		expect(first.data.every((notification) => notification.readAt)).toBe(true);
+		expect(first.hasUnread).toBe(true);
+		expect(first.pagination.next).toEqual(expect.any(String));
+		expect(second.data).toHaveLength(1);
+		expect(second.data[0]?.readAt).toBeNull();
+		expect(second.pagination).toEqual({});
+		expect(second.hasUnread).toBe(true);
 	});
 
 	it("rejects marking someone else's notification", async () => {
@@ -215,12 +261,15 @@ describe("Notifications service", () => {
 
 		expect(first.data.id).toBe(row.id);
 		expect(first.data.readAt).toEqual(expect.any(String));
+		expect(first.data.hasUnread).toBe(false);
 		expect(second.data.readAt).toBe(first.data.readAt);
+		expect(second.data.hasUnread).toBe(false);
 		expect(publish).toHaveBeenCalledOnce();
 		expect(publish.mock.calls[0]?.[1]).toMatchObject({
 			type: "notification-read",
 			notificationId: row.id,
 			readAt: first.data.readAt,
+			hasUnread: false,
 		});
 	});
 
@@ -265,8 +314,10 @@ describe("Notifications service", () => {
 			(notification) => notification.id === unread.id,
 		);
 
+		expect(firstMark.data.hasUnread).toBe(true);
 		expect(marked.data.readAt).toEqual(expect.any(String));
 		expect(marked.data.ids).toEqual([unread.id]);
+		expect(marked.data.hasUnread).toBe(false);
 		expect(kept?.readAt).toBe(firstMark.data.readAt);
 		expect(changed?.readAt).toBe(marked.data.readAt);
 		expect(publish).toHaveBeenCalledOnce();
@@ -274,6 +325,7 @@ describe("Notifications service", () => {
 			type: "notifications-read",
 			readAt: marked.data.readAt,
 			ids: [unread.id],
+			hasUnread: false,
 		});
 	});
 
@@ -284,7 +336,7 @@ describe("Notifications service", () => {
 		});
 
 		await expect(notificationsService.markAllRead(user.id)).resolves.toEqual({
-			data: { readAt: null, ids: [] },
+			data: { readAt: null, ids: [], hasUnread: false },
 		});
 		expect(publish).not.toHaveBeenCalled();
 	});

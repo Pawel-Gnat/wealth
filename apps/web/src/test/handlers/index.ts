@@ -27,8 +27,11 @@ export {
 } from "./audits";
 export { MOCK_BUDGET_ID, MOCK_MEMBER_BUDGET_ID } from "./budgets";
 export {
+	getNotificationsCursorHandler,
+	getNotificationsCursorLoadingNextHandler,
 	getNotificationsEmptyHandler,
 	getNotificationsErrorHandler,
 	getNotificationsLoadingHandler,
-	getNotificationsWithDataHandler,
+	getNotificationsNextPageErrorHandler,
+	getNotificationsNextPageHandler,
 } from "./notifications";

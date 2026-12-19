@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
+	getNotificationsCursorHandler,
+	getNotificationsCursorLoadingNextHandler,
 	getNotificationsEmptyHandler,
 	getNotificationsErrorHandler,
 	getNotificationsLoadingHandler,
-	getNotificationsWithDataHandler,
 } from "@/test/handlers";
 import { Notifications } from "./notifications";
 
@@ -42,10 +43,19 @@ export const Empty: Story = {
 	},
 };
 
-export const WithData: Story = {
+export const Cursor: Story = {
 	parameters: {
 		msw: {
-			handlers: [getNotificationsWithDataHandler],
+			handlers: [getNotificationsCursorHandler],
+		},
+	},
+};
+
+export const CursorLoadingNext: Story = {
+	name: "Cursor loading next",
+	parameters: {
+		msw: {
+			handlers: [getNotificationsCursorLoadingNextHandler],
 		},
 	},
 };

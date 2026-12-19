@@ -212,6 +212,7 @@ describe("sse-gateway", () => {
 				occurredAt: "2026-07-21T12:00:00.000Z",
 				notificationId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
 				readAt: "2026-07-21T12:05:00.000Z",
+				hasUnread: false,
 			}),
 		);
 		instances[0]?.emitMessage(
@@ -221,6 +222,7 @@ describe("sse-gateway", () => {
 				occurredAt: "2026-07-21T12:06:00.000Z",
 				readAt: "2026-07-21T12:06:00.000Z",
 				ids: ["01ARZ3NDEKTSV4RRFFQ69G5FAV"],
+				hasUnread: false,
 			}),
 		);
 		instances[0]?.emitMessage(sessionEndedPayload);
