@@ -59,7 +59,7 @@ pnpm and Turborepo monorepo on Node 22.
 
 ## Requirements
 
-- Node.js `>= 22.18.0` (`.nvmrc` pins `22.18.0`)
+- Node.js `>= 22.24.0` (`.nvmrc` pins `22.24.0`)
 - pnpm `10.33.0` (`packageManager` in the root `package.json`)
 - Docker, for local PostgreSQL, Redis, and MinIO
 
