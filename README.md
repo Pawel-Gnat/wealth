@@ -38,7 +38,7 @@ Group budgets and invitations waiting for acceptance.
 
 ## Stack
 
-pnpm and Turborepo monorepo on Node 22.
+pnpm and Turborepo monorepo on Node 26.
 
 - **Web.** React, Vite, React Router, TanStack Query, Tailwind CSS, and shadcn/ui.
 - **API.** NestJS and oRPC. Request and response schemas live in `@repo/api` (Zod). Persistence is Drizzle ORM on PostgreSQL.
@@ -59,7 +59,7 @@ pnpm and Turborepo monorepo on Node 22.
 
 ## Requirements
 
-- Node.js `>= 22.24.0` (`.nvmrc` pins `22.24.0`)
+- Node.js `>= 26.15.1` (`.nvmrc` pins `26.15.1`)
 - pnpm `10.33.0` (`packageManager` in the root `package.json`)
 - Docker, for local PostgreSQL, Redis, and MinIO
 

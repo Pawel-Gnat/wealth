@@ -20,7 +20,7 @@ vi.mock("sonner", () => ({
 
 describe("SignupForm", () => {
 	let t: TFunction;
-	let onSignedUp: ReturnType<typeof vi.fn>;
+	let onSignedUp: ReturnType<typeof vi.fn<() => void>>;
 
 	beforeAll(async () => {
 		t = (await init18nWeb({ lng: "en" })) as TFunction;

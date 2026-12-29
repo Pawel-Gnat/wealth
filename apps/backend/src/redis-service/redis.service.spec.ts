@@ -16,7 +16,9 @@ const { mockClient, RedisMock, connect, ping, quit, disconnect } = vi.hoisted(
 			disconnect,
 			on: vi.fn(),
 		};
-		const RedisMock = vi.fn(() => mockClient);
+		const RedisMock = vi.fn(function RedisMock() {
+			return mockClient;
+		});
 
 		return { mockClient, RedisMock, connect, ping, quit, disconnect };
 	},

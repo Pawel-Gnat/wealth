@@ -9,6 +9,7 @@ import { defineConfig } from "vitest/config";
 const configDir = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+	oxc: false,
 	test: {
 		globals: true,
 		root: "./",
