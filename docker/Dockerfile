@@ -2,8 +2,8 @@
 
 FROM node:26.15.1-alpine AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
+ENV PATH="/opt/pnpm:$PNPM_HOME:$PATH"
+COPY --from=ghcr.io/pnpm/pnpm:12.31.0-alpine /opt/pnpm /opt/pnpm
 
 FROM base AS build
 WORKDIR /app
@@ -20,7 +20,7 @@ COPY packages/typescript-config/package.json ./packages/typescript-config/
 RUN --mount=type=secret,id=NODE_AUTH_TOKEN \
 	TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" \
 	&& test -n "$TOKEN" \
-	&& CI=true NODE_AUTH_TOKEN="$TOKEN" pnpm install --frozen-lockfile --filter backend...
+	&& CI=true pnpm_config__auth="{\"https://npm.pkg.github.com\":{\"@pawel-gnat\":{\"authToken\":\"$TOKEN\"}}}" pnpm install --frozen-lockfile --filter backend...
 
 COPY apps/backend ./apps/backend
 COPY packages/api ./packages/api
@@ -35,7 +35,10 @@ RUN pnpm --filter @repo/common build \
 	&& pnpm --filter @repo/observability build \
 	&& pnpm --filter backend build
 
-RUN CI=true pnpm --filter backend --prod deploy --legacy /prod/backend
+RUN --mount=type=secret,id=NODE_AUTH_TOKEN \
+	TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" \
+	&& test -n "$TOKEN" \
+	&& CI=true pnpm_config__auth="{\"https://npm.pkg.github.com\":{\"@pawel-gnat\":{\"authToken\":\"$TOKEN\"}}}" pnpm --filter backend --prod deploy --legacy /prod/backend
 
 FROM base AS runner
 WORKDIR /app
