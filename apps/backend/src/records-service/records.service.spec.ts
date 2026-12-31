@@ -169,20 +169,20 @@ describe("Records service", () => {
 		expect(listed.data.map((record) => record.totalAmount)).toEqual([3, 2]);
 	});
 
-	describe.each([
-		"expense",
-		"income",
-	] as const)("personal %s documents", (kind) => {
-		const messages = documentMessages[kind];
+	describe.each(["expense", "income"] as const)(
+		"personal %s documents",
+		(kind) => {
+			const messages = documentMessages[kind];
 
-		it("returns an empty list when the user has no documents of that kind", async () => {
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-empty`,
-			});
+			it("returns an empty list when the user has no documents of that kind", async () => {
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-empty`,
+				});
 
-			await expect(recordsService.listByUserId(user.id, kind)).resolves.toEqual(
-				{
+				await expect(
+					recordsService.listByUserId(user.id, kind),
+				).resolves.toEqual({
 					data: [],
 					pagination: {
 						page: 1,
@@ -190,768 +190,768 @@ describe("Records service", () => {
 						hasNextPage: false,
 						hasPreviousPage: false,
 					},
-				},
-			);
-		});
-
-		it("lists only personal documents of that kind, newest date first", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-
-			const userA = await createTestUser(usersService, {
-				email: `docs-a-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
-			const userB = await createTestUser(usersService, {
-				email: `docs-b-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
+				});
 			});
 
-			const [budget] = await db
-				.insert(budgetTable)
-				.values({ title: "Group", ownerId: userA.id })
-				.returning({ id: budgetTable.id });
+			it("lists only personal documents of that kind, newest date first", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-			if (!budget) {
-				throw new Error("Expected seeded budget");
-			}
+				const userA = await createTestUser(usersService, {
+					email: `docs-a-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
+				const userB = await createTestUser(usersService, {
+					email: `docs-b-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
 
-			await db.insert(recordsTable).values([
-				{
-					userId: userA.id,
-					type: kind,
-					budgetId: null,
-					totalAmount: "100",
-					documentDate: "2024-01-15",
-				},
-				{
-					userId: userA.id,
-					type: kind,
-					budgetId: null,
-					totalAmount: "50.50",
-					documentDate: "2024-06-01",
-				},
-				{
-					userId: userA.id,
-					type: otherKind(kind),
-					budgetId: null,
-					totalAmount: "8",
-					documentDate: "2024-12-01",
-				},
-				{
-					userId: userA.id,
-					type: kind,
-					budgetId: budget.id,
-					totalAmount: "77",
-					documentDate: "2024-08-01",
-				},
-				{
-					userId: userB.id,
-					type: kind,
-					budgetId: null,
-					totalAmount: "9.99",
-					documentDate: "2024-03-01",
-				},
-			]);
+				const [budget] = await db
+					.insert(budgetTable)
+					.values({ title: "Group", ownerId: userA.id })
+					.returning({ id: budgetTable.id });
 
-			const forA = await recordsService.listByUserId(userA.id, kind);
+				if (!budget) {
+					throw new Error("Expected seeded budget");
+				}
 
-			expect(forA.pagination).toEqual({
-				page: 1,
-				totalPages: 1,
-				hasNextPage: false,
-				hasPreviousPage: false,
-			});
-			expect(forA.data).toHaveLength(2);
-			expect(forA.data[0]).toMatchObject({
-				type: kind,
-				totalAmount: 50.5,
-				date: decodeDocumentDateFromStorage("2024-06-01"),
-			});
-			expect(forA.data[1]).toMatchObject({
-				totalAmount: 100,
-				date: decodeDocumentDateFromStorage("2024-01-15"),
-			});
-
-			const forB = await recordsService.listByUserId(userB.id, kind);
-			expect(forB.data).toHaveLength(1);
-		});
-
-		it("creates a personal document with computed total and line items", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-create`,
-			});
-			const payload = {
-				date: decodeDocumentDateFromStorage("2026-05-01"),
-				lineItems: [
-					{ title: "Taxi", quantity: 2, singleAmount: 12.5 },
-					{ title: "Lunch", quantity: 1, singleAmount: 30 },
-				],
-			};
-
-			await expect(
-				recordsService.createByUserId(user.id, kind, payload),
-			).resolves.toEqual({
-				data: { message: messages.created },
-			});
-
-			const [createdDocument] = await db
-				.select()
-				.from(recordsTable)
-				.where(eq(recordsTable.userId, user.id));
-
-			expect(createdDocument).toMatchObject({
-				type: kind,
-				budgetId: null,
-				totalAmount: "55.00",
-				documentDate: "2026-05-01",
-			});
-
-			if (!createdDocument) {
-				throw new Error("Expected created document");
-			}
-
-			const createdLineItems = await db
-				.select()
-				.from(recordLineItemsTable)
-				.where(eq(recordLineItemsTable.documentId, createdDocument.id));
-
-			expect(createdLineItems).toEqual(
-				expect.arrayContaining([
-					expect.objectContaining({
-						title: "Taxi",
-						quantity: 2,
-						singleAmount: "12.50",
-					}),
-					expect.objectContaining({
-						title: "Lunch",
-						quantity: 1,
-						singleAmount: "30.00",
-					}),
-				]),
-			);
-
-			const audits = await db
-				.select()
-				.from(userAuditsTable)
-				.where(eq(userAuditsTable.entityId, createdDocument.id));
-
-			expect(audits).toEqual([
-				expect.objectContaining({
-					userId: user.id,
-					event: RECORD_EVENTS[kind].created,
-					metadata: {
-						recordId: createdDocument.id,
-						date: "2026-05-01",
-						lineItems: [
-							{ title: "Taxi", quantity: 2, singleAmount: 12.5 },
-							{ title: "Lunch", quantity: 1, singleAmount: 30 },
-						],
+				await db.insert(recordsTable).values([
+					{
+						userId: userA.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "100",
+						documentDate: "2024-01-15",
 					},
-				}),
-			]);
-		});
+					{
+						userId: userA.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "50.50",
+						documentDate: "2024-06-01",
+					},
+					{
+						userId: userA.id,
+						type: otherKind(kind),
+						budgetId: null,
+						totalAmount: "8",
+						documentDate: "2024-12-01",
+					},
+					{
+						userId: userA.id,
+						type: kind,
+						budgetId: budget.id,
+						totalAmount: "77",
+						documentDate: "2024-08-01",
+					},
+					{
+						userId: userB.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "9.99",
+						documentDate: "2024-03-01",
+					},
+				]);
 
-		it("returns the created document from the personal list", async () => {
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-create-list`,
-			});
-			const payload = {
-				date: decodeDocumentDateFromStorage("2026-05-02"),
-				lineItems: [{ title: "Coffee", quantity: 3, singleAmount: 4 }],
-			};
+				const forA = await recordsService.listByUserId(userA.id, kind);
 
-			await recordsService.createByUserId(user.id, kind, payload);
-			const result = await recordsService.listByUserId(user.id, kind);
-
-			expect(result.data).toHaveLength(1);
-			expect(result.data[0]).toMatchObject({
-				date: payload.date,
-				totalAmount: 12,
-			});
-		});
-
-		it("does not persist a document when the user does not exist", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const missingUserId = "01K1MISSINGUSER000000000000";
-			const payload = {
-				date: decodeDocumentDateFromStorage("2026-05-03"),
-				lineItems: [{ title: "Train", quantity: 1, singleAmount: 15 }],
-			};
-
-			await expect(
-				recordsService.createByUserId(missingUserId, kind, payload),
-			).rejects.toThrow();
-
-			const rows = await db
-				.select()
-				.from(recordsTable)
-				.where(eq(recordsTable.userId, missingUserId));
-
-			expect(rows).toHaveLength(0);
-		});
-
-		it("returns document details for the owner", async () => {
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-get`,
-			});
-			const payload = {
-				date: decodeDocumentDateFromStorage("2026-05-04"),
-				lineItems: [{ title: "Ticket", quantity: 1, singleAmount: 18 }],
-			};
-
-			await recordsService.createByUserId(user.id, kind, payload);
-			const listed = await recordsService.listByUserId(user.id, kind);
-			const documentId = listed.data[0]?.id;
-
-			if (!documentId) {
-				throw new Error("Expected listed document");
-			}
-
-			const details = await recordsService.getByUserId(user.id, documentId);
-
-			expect(details.data).toMatchObject({
-				id: documentId,
-				type: kind,
-				date: payload.date,
-				totalAmount: 18,
-			});
-			expect(details.data.lineItems).toEqual([
-				expect.objectContaining({
-					title: "Ticket",
-					quantity: 1,
-					singleAmount: 18,
-				}),
-			]);
-		});
-
-		it("deletes only the owner's personal document and its line items", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-			const owner = await createTestUser(usersService, {
-				email: `delete-owner-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
-			const otherUser = await createTestUser(usersService, {
-				email: `delete-other-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
-
-			const [ownerDocument] = await db
-				.insert(recordsTable)
-				.values({
-					userId: owner.id,
+				expect(forA.pagination).toEqual({
+					page: 1,
+					totalPages: 1,
+					hasNextPage: false,
+					hasPreviousPage: false,
+				});
+				expect(forA.data).toHaveLength(2);
+				expect(forA.data[0]).toMatchObject({
 					type: kind,
-					budgetId: null,
-					totalAmount: "20.00",
-					documentDate: "2026-05-04",
-				})
-				.returning({ id: recordsTable.id });
+					totalAmount: 50.5,
+					date: decodeDocumentDateFromStorage("2024-06-01"),
+				});
+				expect(forA.data[1]).toMatchObject({
+					totalAmount: 100,
+					date: decodeDocumentDateFromStorage("2024-01-15"),
+				});
 
-			const [otherDocument] = await db
-				.insert(recordsTable)
-				.values({
-					userId: otherUser.id,
-					type: kind,
-					budgetId: null,
-					totalAmount: "30.00",
-					documentDate: "2026-05-05",
-				})
-				.returning({ id: recordsTable.id });
-
-			if (!ownerDocument || !otherDocument) {
-				throw new Error("Expected seeded documents");
-			}
-
-			await db.insert(recordLineItemsTable).values({
-				documentId: ownerDocument.id,
-				title: "Line item to delete",
-				quantity: 1,
-				singleAmount: "20.00",
+				const forB = await recordsService.listByUserId(userB.id, kind);
+				expect(forB.data).toHaveLength(1);
 			});
 
-			await expect(
-				recordsService.deleteByUserId(owner.id, ownerDocument.id, kind),
-			).resolves.toEqual({
-				data: { message: messages.deleted },
-			});
+			it("creates a personal document with computed total and line items", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-create`,
+				});
+				const payload = {
+					date: decodeDocumentDateFromStorage("2026-05-01"),
+					lineItems: [
+						{ title: "Taxi", quantity: 2, singleAmount: 12.5 },
+						{ title: "Lunch", quantity: 1, singleAmount: 30 },
+					],
+				};
 
-			const ownerAfterDelete = await db
-				.select()
-				.from(recordsTable)
-				.where(eq(recordsTable.id, ownerDocument.id));
+				await expect(
+					recordsService.createByUserId(user.id, kind, payload),
+				).resolves.toEqual({
+					data: { message: messages.created },
+				});
 
-			const lineItemsAfterDelete = await db
-				.select()
-				.from(recordLineItemsTable)
-				.where(eq(recordLineItemsTable.documentId, ownerDocument.id));
+				const [createdDocument] = await db
+					.select()
+					.from(recordsTable)
+					.where(eq(recordsTable.userId, user.id));
 
-			const otherAfterDelete = await db
-				.select()
-				.from(recordsTable)
-				.where(eq(recordsTable.id, otherDocument.id));
-
-			expect(ownerAfterDelete).toHaveLength(0);
-			expect(lineItemsAfterDelete).toHaveLength(0);
-			expect(otherAfterDelete).toHaveLength(1);
-		});
-
-		it("drops the record audits on delete and logs the deletion", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-delete-audit`,
-			});
-
-			const payload = {
-				date: decodeDocumentDateFromStorage("2026-08-01"),
-				lineItems: [{ title: "Ticket", quantity: 1, singleAmount: 18 }],
-			};
-
-			await recordsService.createByUserId(user.id, kind, payload);
-
-			const [created] = await db
-				.select({ id: recordsTable.id })
-				.from(recordsTable)
-				.where(eq(recordsTable.userId, user.id));
-			if (!created) {
-				throw new Error("Expected created document");
-			}
-
-			const other = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-delete-audit-other`,
-			});
-
-			await db.insert(userAuditsTable).values({
-				userId: other.id,
-				entityId: created.id,
-				event: RECORD_EVENTS[kind].created,
-				metadata: {
-					recordId: created.id,
-					date: "2026-08-01",
-					lineItems: [{ title: "Ticket", quantity: 1, singleAmount: 18 }],
-				},
-			});
-
-			const info = vi.spyOn(logger, "info");
-			await recordsService.deleteByUserId(user.id, created.id, kind);
-
-			const audits = await db
-				.select()
-				.from(userAuditsTable)
-				.where(eq(userAuditsTable.userId, user.id));
-
-			const otherAudits = await db
-				.select()
-				.from(userAuditsTable)
-				.where(
-					and(
-						eq(userAuditsTable.userId, other.id),
-						eq(userAuditsTable.entityId, created.id),
-					),
-				);
-
-			expect(audits).toEqual([]);
-			expect(otherAudits).toHaveLength(1);
-			expect(info).toHaveBeenCalledWith(
-				RECORD_EVENTS[kind].deleted,
-				expect.objectContaining({
-					actorId: user.id,
-					ownerType: "user",
-					ownerId: user.id,
-					subjectType: "record",
-					subjectId: created.id,
-				}),
-			);
-			info.mockRestore();
-		});
-
-		it("throws when the document belongs to another user", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-
-			const owner = await createTestUser(usersService, {
-				email: `delete-scope-owner-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
-
-			const otherUser = await createTestUser(usersService, {
-				email: `delete-scope-other-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
-
-			const [otherDocument] = await db
-				.insert(recordsTable)
-				.values({
-					userId: otherUser.id,
-					type: kind,
-					budgetId: null,
-					totalAmount: "44.00",
-					documentDate: "2026-05-06",
-				})
-				.returning({ id: recordsTable.id });
-
-			if (!otherDocument) {
-				throw new Error("Expected seeded document");
-			}
-
-			await expect(
-				recordsService.deleteByUserId(owner.id, otherDocument.id, kind),
-			).rejects.toThrow(messages.notFound);
-		});
-
-		it("updates the date, total, and replaces line items", async () => {
-			const db = moduleRef.get(DBS.APP);
-
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-update`,
-			});
-
-			const [document] = await db
-				.insert(recordsTable)
-				.values({
-					userId: user.id,
-					type: kind,
-					budgetId: null,
-					totalAmount: "20.00",
-					documentDate: "2024-01-01",
-				})
-				.returning({ id: recordsTable.id });
-
-			if (!document) {
-				throw new Error("Expected seeded document");
-			}
-
-			await db.insert(recordLineItemsTable).values({
-				documentId: document.id,
-				title: "Old item",
-				quantity: 1,
-				singleAmount: "20.00",
-			});
-
-			const payload = {
-				date: decodeDocumentDateFromStorage("2025-06-15"),
-				lineItems: [{ title: "Train", quantity: 2, singleAmount: 15 }],
-			};
-
-			await expect(
-				recordsService.updateByUserId(user.id, document.id, kind, payload),
-			).resolves.toEqual({
-				data: { message: messages.updated },
-			});
-
-			const [documentAfter] = await db
-				.select()
-				.from(recordsTable)
-				.where(eq(recordsTable.id, document.id));
-
-			const lineItemsAfter = await db
-				.select()
-				.from(recordLineItemsTable)
-				.where(eq(recordLineItemsTable.documentId, document.id));
-
-			expect(documentAfter).toMatchObject({
-				totalAmount: "30.00",
-				documentDate: "2025-06-15",
-			});
-			expect(lineItemsAfter).toEqual([
-				expect.objectContaining({
-					title: "Train",
-					quantity: 2,
-					singleAmount: "15.00",
-				}),
-			]);
-		});
-
-		it("keeps date and total when they are unchanged and still replaces line items", async () => {
-			const db = moduleRef.get(DBS.APP);
-
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-update-skip`,
-			});
-			const documentDate = "2026-05-10";
-
-			const [document] = await db
-				.insert(recordsTable)
-				.values({
-					userId: user.id,
+				expect(createdDocument).toMatchObject({
 					type: kind,
 					budgetId: null,
 					totalAmount: "55.00",
+					documentDate: "2026-05-01",
+				});
+
+				if (!createdDocument) {
+					throw new Error("Expected created document");
+				}
+
+				const createdLineItems = await db
+					.select()
+					.from(recordLineItemsTable)
+					.where(eq(recordLineItemsTable.documentId, createdDocument.id));
+
+				expect(createdLineItems).toEqual(
+					expect.arrayContaining([
+						expect.objectContaining({
+							title: "Taxi",
+							quantity: 2,
+							singleAmount: "12.50",
+						}),
+						expect.objectContaining({
+							title: "Lunch",
+							quantity: 1,
+							singleAmount: "30.00",
+						}),
+					]),
+				);
+
+				const audits = await db
+					.select()
+					.from(userAuditsTable)
+					.where(eq(userAuditsTable.entityId, createdDocument.id));
+
+				expect(audits).toEqual([
+					expect.objectContaining({
+						userId: user.id,
+						event: RECORD_EVENTS[kind].created,
+						metadata: {
+							recordId: createdDocument.id,
+							date: "2026-05-01",
+							lineItems: [
+								{ title: "Taxi", quantity: 2, singleAmount: 12.5 },
+								{ title: "Lunch", quantity: 1, singleAmount: 30 },
+							],
+						},
+					}),
+				]);
+			});
+
+			it("returns the created document from the personal list", async () => {
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-create-list`,
+				});
+				const payload = {
+					date: decodeDocumentDateFromStorage("2026-05-02"),
+					lineItems: [{ title: "Coffee", quantity: 3, singleAmount: 4 }],
+				};
+
+				await recordsService.createByUserId(user.id, kind, payload);
+				const result = await recordsService.listByUserId(user.id, kind);
+
+				expect(result.data).toHaveLength(1);
+				expect(result.data[0]).toMatchObject({
+					date: payload.date,
+					totalAmount: 12,
+				});
+			});
+
+			it("does not persist a document when the user does not exist", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const missingUserId = "01K1MISSINGUSER000000000000";
+				const payload = {
+					date: decodeDocumentDateFromStorage("2026-05-03"),
+					lineItems: [{ title: "Train", quantity: 1, singleAmount: 15 }],
+				};
+
+				await expect(
+					recordsService.createByUserId(missingUserId, kind, payload),
+				).rejects.toThrow();
+
+				const rows = await db
+					.select()
+					.from(recordsTable)
+					.where(eq(recordsTable.userId, missingUserId));
+
+				expect(rows).toHaveLength(0);
+			});
+
+			it("returns document details for the owner", async () => {
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-get`,
+				});
+				const payload = {
+					date: decodeDocumentDateFromStorage("2026-05-04"),
+					lineItems: [{ title: "Ticket", quantity: 1, singleAmount: 18 }],
+				};
+
+				await recordsService.createByUserId(user.id, kind, payload);
+				const listed = await recordsService.listByUserId(user.id, kind);
+				const documentId = listed.data[0]?.id;
+
+				if (!documentId) {
+					throw new Error("Expected listed document");
+				}
+
+				const details = await recordsService.getByUserId(user.id, documentId);
+
+				expect(details.data).toMatchObject({
+					id: documentId,
+					type: kind,
+					date: payload.date,
+					totalAmount: 18,
+				});
+				expect(details.data.lineItems).toEqual([
+					expect.objectContaining({
+						title: "Ticket",
+						quantity: 1,
+						singleAmount: 18,
+					}),
+				]);
+			});
+
+			it("deletes only the owner's personal document and its line items", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+				const owner = await createTestUser(usersService, {
+					email: `delete-owner-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
+				const otherUser = await createTestUser(usersService, {
+					email: `delete-other-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
+
+				const [ownerDocument] = await db
+					.insert(recordsTable)
+					.values({
+						userId: owner.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "20.00",
+						documentDate: "2026-05-04",
+					})
+					.returning({ id: recordsTable.id });
+
+				const [otherDocument] = await db
+					.insert(recordsTable)
+					.values({
+						userId: otherUser.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "30.00",
+						documentDate: "2026-05-05",
+					})
+					.returning({ id: recordsTable.id });
+
+				if (!ownerDocument || !otherDocument) {
+					throw new Error("Expected seeded documents");
+				}
+
+				await db.insert(recordLineItemsTable).values({
+					documentId: ownerDocument.id,
+					title: "Line item to delete",
+					quantity: 1,
+					singleAmount: "20.00",
+				});
+
+				await expect(
+					recordsService.deleteByUserId(owner.id, ownerDocument.id, kind),
+				).resolves.toEqual({
+					data: { message: messages.deleted },
+				});
+
+				const ownerAfterDelete = await db
+					.select()
+					.from(recordsTable)
+					.where(eq(recordsTable.id, ownerDocument.id));
+
+				const lineItemsAfterDelete = await db
+					.select()
+					.from(recordLineItemsTable)
+					.where(eq(recordLineItemsTable.documentId, ownerDocument.id));
+
+				const otherAfterDelete = await db
+					.select()
+					.from(recordsTable)
+					.where(eq(recordsTable.id, otherDocument.id));
+
+				expect(ownerAfterDelete).toHaveLength(0);
+				expect(lineItemsAfterDelete).toHaveLength(0);
+				expect(otherAfterDelete).toHaveLength(1);
+			});
+
+			it("drops the record audits on delete and logs the deletion", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-delete-audit`,
+				});
+
+				const payload = {
+					date: decodeDocumentDateFromStorage("2026-08-01"),
+					lineItems: [{ title: "Ticket", quantity: 1, singleAmount: 18 }],
+				};
+
+				await recordsService.createByUserId(user.id, kind, payload);
+
+				const [created] = await db
+					.select({ id: recordsTable.id })
+					.from(recordsTable)
+					.where(eq(recordsTable.userId, user.id));
+				if (!created) {
+					throw new Error("Expected created document");
+				}
+
+				const other = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-delete-audit-other`,
+				});
+
+				await db.insert(userAuditsTable).values({
+					userId: other.id,
+					entityId: created.id,
+					event: RECORD_EVENTS[kind].created,
+					metadata: {
+						recordId: created.id,
+						date: "2026-08-01",
+						lineItems: [{ title: "Ticket", quantity: 1, singleAmount: 18 }],
+					},
+				});
+
+				const info = vi.spyOn(logger, "info");
+				await recordsService.deleteByUserId(user.id, created.id, kind);
+
+				const audits = await db
+					.select()
+					.from(userAuditsTable)
+					.where(eq(userAuditsTable.userId, user.id));
+
+				const otherAudits = await db
+					.select()
+					.from(userAuditsTable)
+					.where(
+						and(
+							eq(userAuditsTable.userId, other.id),
+							eq(userAuditsTable.entityId, created.id),
+						),
+					);
+
+				expect(audits).toEqual([]);
+				expect(otherAudits).toHaveLength(1);
+				expect(info).toHaveBeenCalledWith(
+					RECORD_EVENTS[kind].deleted,
+					expect.objectContaining({
+						actorId: user.id,
+						ownerType: "user",
+						ownerId: user.id,
+						subjectType: "record",
+						subjectId: created.id,
+					}),
+				);
+				info.mockRestore();
+			});
+
+			it("throws when the document belongs to another user", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+				const owner = await createTestUser(usersService, {
+					email: `delete-scope-owner-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
+
+				const otherUser = await createTestUser(usersService, {
+					email: `delete-scope-other-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
+
+				const [otherDocument] = await db
+					.insert(recordsTable)
+					.values({
+						userId: otherUser.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "44.00",
+						documentDate: "2026-05-06",
+					})
+					.returning({ id: recordsTable.id });
+
+				if (!otherDocument) {
+					throw new Error("Expected seeded document");
+				}
+
+				await expect(
+					recordsService.deleteByUserId(owner.id, otherDocument.id, kind),
+				).rejects.toThrow(messages.notFound);
+			});
+
+			it("updates the date, total, and replaces line items", async () => {
+				const db = moduleRef.get(DBS.APP);
+
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-update`,
+				});
+
+				const [document] = await db
+					.insert(recordsTable)
+					.values({
+						userId: user.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "20.00",
+						documentDate: "2024-01-01",
+					})
+					.returning({ id: recordsTable.id });
+
+				if (!document) {
+					throw new Error("Expected seeded document");
+				}
+
+				await db.insert(recordLineItemsTable).values({
+					documentId: document.id,
+					title: "Old item",
+					quantity: 1,
+					singleAmount: "20.00",
+				});
+
+				const payload = {
+					date: decodeDocumentDateFromStorage("2025-06-15"),
+					lineItems: [{ title: "Train", quantity: 2, singleAmount: 15 }],
+				};
+
+				await expect(
+					recordsService.updateByUserId(user.id, document.id, kind, payload),
+				).resolves.toEqual({
+					data: { message: messages.updated },
+				});
+
+				const [documentAfter] = await db
+					.select()
+					.from(recordsTable)
+					.where(eq(recordsTable.id, document.id));
+
+				const lineItemsAfter = await db
+					.select()
+					.from(recordLineItemsTable)
+					.where(eq(recordLineItemsTable.documentId, document.id));
+
+				expect(documentAfter).toMatchObject({
+					totalAmount: "30.00",
+					documentDate: "2025-06-15",
+				});
+				expect(lineItemsAfter).toEqual([
+					expect.objectContaining({
+						title: "Train",
+						quantity: 2,
+						singleAmount: "15.00",
+					}),
+				]);
+			});
+
+			it("keeps date and total when they are unchanged and still replaces line items", async () => {
+				const db = moduleRef.get(DBS.APP);
+
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-update-skip`,
+				});
+				const documentDate = "2026-05-10";
+
+				const [document] = await db
+					.insert(recordsTable)
+					.values({
+						userId: user.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "55.00",
+						documentDate,
+					})
+					.returning({ id: recordsTable.id });
+
+				if (!document) {
+					throw new Error("Expected seeded document");
+				}
+
+				await db.insert(recordLineItemsTable).values({
+					documentId: document.id,
+					title: "Taxi",
+					quantity: 2,
+					singleAmount: "12.50",
+				});
+
+				await recordsService.updateByUserId(user.id, document.id, kind, {
+					date: decodeDocumentDateFromStorage(documentDate),
+					lineItems: [{ title: "Coffee", quantity: 11, singleAmount: 5 }],
+				});
+
+				const [documentAfter] = await db
+					.select()
+					.from(recordsTable)
+					.where(eq(recordsTable.id, document.id));
+
+				const lineItemsAfter = await db
+					.select()
+					.from(recordLineItemsTable)
+					.where(eq(recordLineItemsTable.documentId, document.id));
+
+				expect(documentAfter).toMatchObject({
+					totalAmount: "55.00",
 					documentDate,
-				})
-				.returning({ id: recordsTable.id });
-
-			if (!document) {
-				throw new Error("Expected seeded document");
-			}
-
-			await db.insert(recordLineItemsTable).values({
-				documentId: document.id,
-				title: "Taxi",
-				quantity: 2,
-				singleAmount: "12.50",
+				});
+				expect(lineItemsAfter).toEqual([
+					expect.objectContaining({
+						title: "Coffee",
+						quantity: 11,
+						singleAmount: "5.00",
+					}),
+				]);
 			});
 
-			await recordsService.updateByUserId(user.id, document.id, kind, {
-				date: decodeDocumentDateFromStorage(documentDate),
-				lineItems: [{ title: "Coffee", quantity: 11, singleAmount: 5 }],
+			it("does not write an audit when the date and line items stay the same", async () => {
+				const db: NodePgDatabase = moduleRef.get(DBS.APP);
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-update-noop`,
+				});
+				const payload = {
+					date: decodeDocumentDateFromStorage("2026-05-10"),
+					lineItems: [{ title: "Taxi", quantity: 2, singleAmount: 12.5 }],
+				};
+
+				await recordsService.createByUserId(user.id, kind, payload);
+				const [created] = await db
+					.select({ id: recordsTable.id })
+					.from(recordsTable)
+					.where(eq(recordsTable.userId, user.id));
+				if (!created) {
+					throw new Error("Expected created document");
+				}
+
+				await recordsService.updateByUserId(user.id, created.id, kind, payload);
+
+				const audits = await db
+					.select({ event: userAuditsTable.event })
+					.from(userAuditsTable)
+					.where(eq(userAuditsTable.entityId, created.id));
+				expect(audits.map((audit) => audit.event)).toEqual([
+					RECORD_EVENTS[kind].created,
+				]);
 			});
 
-			const [documentAfter] = await db
-				.select()
-				.from(recordsTable)
-				.where(eq(recordsTable.id, document.id));
+			it("does not update a document that belongs to another user", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-			const lineItemsAfter = await db
-				.select()
-				.from(recordLineItemsTable)
-				.where(eq(recordLineItemsTable.documentId, document.id));
+				const owner = await createTestUser(usersService, {
+					email: `update-owner-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
 
-			expect(documentAfter).toMatchObject({
-				totalAmount: "55.00",
-				documentDate,
-			});
-			expect(lineItemsAfter).toEqual([
-				expect.objectContaining({
-					title: "Coffee",
-					quantity: 11,
-					singleAmount: "5.00",
-				}),
-			]);
-		});
+				const otherUser = await createTestUser(usersService, {
+					email: `update-other-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
 
-		it("does not write an audit when the date and line items stay the same", async () => {
-			const db: NodePgDatabase = moduleRef.get(DBS.APP);
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-update-noop`,
-			});
-			const payload = {
-				date: decodeDocumentDateFromStorage("2026-05-10"),
-				lineItems: [{ title: "Taxi", quantity: 2, singleAmount: 12.5 }],
-			};
+				const [otherDocument] = await db
+					.insert(recordsTable)
+					.values({
+						userId: otherUser.id,
+						type: kind,
+						budgetId: null,
+						totalAmount: "22.00",
+						documentDate: "2026-05-07",
+					})
+					.returning({ id: recordsTable.id });
 
-			await recordsService.createByUserId(user.id, kind, payload);
-			const [created] = await db
-				.select({ id: recordsTable.id })
-				.from(recordsTable)
-				.where(eq(recordsTable.userId, user.id));
-			if (!created) {
-				throw new Error("Expected created document");
-			}
+				if (!otherDocument) {
+					throw new Error("Expected seeded document");
+				}
 
-			await recordsService.updateByUserId(user.id, created.id, kind, payload);
+				await db.insert(recordLineItemsTable).values({
+					documentId: otherDocument.id,
+					title: "Item",
+					quantity: 1,
+					singleAmount: "22.00",
+				});
 
-			const audits = await db
-				.select({ event: userAuditsTable.event })
-				.from(userAuditsTable)
-				.where(eq(userAuditsTable.entityId, created.id));
-			expect(audits.map((audit) => audit.event)).toEqual([
-				RECORD_EVENTS[kind].created,
-			]);
-		});
+				await expect(
+					recordsService.updateByUserId(owner.id, otherDocument.id, kind, {
+						date: decodeDocumentDateFromStorage("2026-05-08"),
+						lineItems: [{ title: "X", quantity: 1, singleAmount: 10 }],
+					}),
+				).rejects.toThrow(messages.notFound);
 
-		it("does not update a document that belongs to another user", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+				const lineItems = await db
+					.select()
+					.from(recordLineItemsTable)
+					.where(eq(recordLineItemsTable.documentId, otherDocument.id));
 
-			const owner = await createTestUser(usersService, {
-				email: `update-owner-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
+				expect(lineItems).toHaveLength(1);
+				expect(lineItems[0]?.title).toBe("Item");
 			});
 
-			const otherUser = await createTestUser(usersService, {
-				email: `update-other-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
+			it("updates a group document for its creator", async () => {
+				const db = moduleRef.get(DBS.APP);
 
-			const [otherDocument] = await db
-				.insert(recordsTable)
-				.values({
-					userId: otherUser.id,
-					type: kind,
-					budgetId: null,
-					totalAmount: "22.00",
-					documentDate: "2026-05-07",
-				})
-				.returning({ id: recordsTable.id });
+				const user = await createTestUser(usersService, {
+					passwordHash: "hashed-password",
+					emailTag: `${kind}-group-update`,
+				});
 
-			if (!otherDocument) {
-				throw new Error("Expected seeded document");
-			}
+				const [budget] = await db
+					.insert(budgetTable)
+					.values({ title: "Shared", ownerId: user.id })
+					.returning({ id: budgetTable.id });
 
-			await db.insert(recordLineItemsTable).values({
-				documentId: otherDocument.id,
-				title: "Item",
-				quantity: 1,
-				singleAmount: "22.00",
-			});
+				if (!budget) {
+					throw new Error("Expected seeded budget");
+				}
 
-			await expect(
-				recordsService.updateByUserId(owner.id, otherDocument.id, kind, {
-					date: decodeDocumentDateFromStorage("2026-05-08"),
-					lineItems: [{ title: "X", quantity: 1, singleAmount: 10 }],
-				}),
-			).rejects.toThrow(messages.notFound);
+				const [groupDocument] = await db
+					.insert(recordsTable)
+					.values({
+						userId: user.id,
+						type: kind,
+						budgetId: budget.id,
+						totalAmount: "40.00",
+						documentDate: "2026-05-09",
+					})
+					.returning({ id: recordsTable.id });
 
-			const lineItems = await db
-				.select()
-				.from(recordLineItemsTable)
-				.where(eq(recordLineItemsTable.documentId, otherDocument.id));
+				if (!groupDocument) {
+					throw new Error("Expected seeded document");
+				}
 
-			expect(lineItems).toHaveLength(1);
-			expect(lineItems[0]?.title).toBe("Item");
-		});
+				await db.insert(recordLineItemsTable).values({
+					documentId: groupDocument.id,
+					title: "Rent",
+					quantity: 1,
+					singleAmount: "40.00",
+				});
 
-		it("updates a group document for its creator", async () => {
-			const db = moduleRef.get(DBS.APP);
+				await expect(
+					recordsService.updateByUserId(user.id, groupDocument.id, kind, {
+						date: decodeDocumentDateFromStorage("2026-05-11"),
+						lineItems: [{ title: "Changed", quantity: 1, singleAmount: 1 }],
+					}),
+				).resolves.toEqual({
+					data: { message: messages.updated },
+				});
 
-			const user = await createTestUser(usersService, {
-				passwordHash: "hashed-password",
-				emailTag: `${kind}-group-update`,
-			});
+				const [documentAfter] = await db
+					.select()
+					.from(recordsTable)
+					.where(eq(recordsTable.id, groupDocument.id));
 
-			const [budget] = await db
-				.insert(budgetTable)
-				.values({ title: "Shared", ownerId: user.id })
-				.returning({ id: budgetTable.id });
-
-			if (!budget) {
-				throw new Error("Expected seeded budget");
-			}
-
-			const [groupDocument] = await db
-				.insert(recordsTable)
-				.values({
-					userId: user.id,
-					type: kind,
+				expect(documentAfter).toMatchObject({
+					totalAmount: "1.00",
+					documentDate: "2026-05-11",
 					budgetId: budget.id,
-					totalAmount: "40.00",
-					documentDate: "2026-05-09",
-				})
-				.returning({ id: recordsTable.id });
-
-			if (!groupDocument) {
-				throw new Error("Expected seeded document");
-			}
-
-			await db.insert(recordLineItemsTable).values({
-				documentId: groupDocument.id,
-				title: "Rent",
-				quantity: 1,
-				singleAmount: "40.00",
+				});
 			});
 
-			await expect(
-				recordsService.updateByUserId(user.id, groupDocument.id, kind, {
-					date: decodeDocumentDateFromStorage("2026-05-11"),
-					lineItems: [{ title: "Changed", quantity: 1, singleAmount: 1 }],
-				}),
-			).resolves.toEqual({
-				data: { message: messages.updated },
-			});
+			it("does not update or delete a group document created by someone else", async () => {
+				const db = moduleRef.get(DBS.APP);
+				const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
-			const [documentAfter] = await db
-				.select()
-				.from(recordsTable)
-				.where(eq(recordsTable.id, groupDocument.id));
+				const creator = await createTestUser(usersService, {
+					email: `group-creator-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
+				const member = await createTestUser(usersService, {
+					email: `group-member-${kind}-${suffix}@example.com`,
+					passwordHash: "hash",
+				});
 
-			expect(documentAfter).toMatchObject({
-				totalAmount: "1.00",
-				documentDate: "2026-05-11",
-				budgetId: budget.id,
-			});
-		});
+				const [budget] = await db
+					.insert(budgetTable)
+					.values({ title: "Shared", ownerId: creator.id })
+					.returning({ id: budgetTable.id });
 
-		it("does not update or delete a group document created by someone else", async () => {
-			const db = moduleRef.get(DBS.APP);
-			const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+				if (!budget) {
+					throw new Error("Expected seeded budget");
+				}
 
-			const creator = await createTestUser(usersService, {
-				email: `group-creator-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
-			const member = await createTestUser(usersService, {
-				email: `group-member-${kind}-${suffix}@example.com`,
-				passwordHash: "hash",
-			});
-
-			const [budget] = await db
-				.insert(budgetTable)
-				.values({ title: "Shared", ownerId: creator.id })
-				.returning({ id: budgetTable.id });
-
-			if (!budget) {
-				throw new Error("Expected seeded budget");
-			}
-
-			await db.insert(budgetMemberTable).values({
-				budgetId: budget.id,
-				userId: member.id,
-				status: "active",
-			});
-
-			const [groupDocument] = await db
-				.insert(recordsTable)
-				.values({
-					userId: creator.id,
-					type: kind,
+				await db.insert(budgetMemberTable).values({
 					budgetId: budget.id,
-					totalAmount: "12.00",
-					documentDate: "2026-05-12",
-				})
-				.returning({ id: recordsTable.id });
+					userId: member.id,
+					status: "active",
+				});
 
-			if (!groupDocument) {
-				throw new Error("Expected seeded document");
-			}
+				const [groupDocument] = await db
+					.insert(recordsTable)
+					.values({
+						userId: creator.id,
+						type: kind,
+						budgetId: budget.id,
+						totalAmount: "12.00",
+						documentDate: "2026-05-12",
+					})
+					.returning({ id: recordsTable.id });
 
-			await db.insert(recordLineItemsTable).values({
-				documentId: groupDocument.id,
-				title: "Rent",
-				quantity: 1,
-				singleAmount: "12.00",
+				if (!groupDocument) {
+					throw new Error("Expected seeded document");
+				}
+
+				await db.insert(recordLineItemsTable).values({
+					documentId: groupDocument.id,
+					title: "Rent",
+					quantity: 1,
+					singleAmount: "12.00",
+				});
+
+				const payload = {
+					date: decodeDocumentDateFromStorage("2026-05-13"),
+					lineItems: [{ title: "Changed", quantity: 1, singleAmount: 3 }],
+				};
+
+				await expect(
+					recordsService.updateByUserId(
+						member.id,
+						groupDocument.id,
+						kind,
+						payload,
+					),
+				).rejects.toThrow(messages.notFound);
+				await expect(
+					recordsService.deleteByUserId(member.id, groupDocument.id, kind),
+				).rejects.toThrow(messages.notFound);
+				await expect(
+					recordsService.getByUserId(member.id, groupDocument.id),
+				).resolves.toMatchObject({
+					data: { id: groupDocument.id, type: kind },
+				});
+
+				const lineItems = await db
+					.select()
+					.from(recordLineItemsTable)
+					.where(eq(recordLineItemsTable.documentId, groupDocument.id));
+
+				expect(lineItems).toHaveLength(1);
+				expect(lineItems[0]?.title).toBe("Rent");
 			});
-
-			const payload = {
-				date: decodeDocumentDateFromStorage("2026-05-13"),
-				lineItems: [{ title: "Changed", quantity: 1, singleAmount: 3 }],
-			};
-
-			await expect(
-				recordsService.updateByUserId(
-					member.id,
-					groupDocument.id,
-					kind,
-					payload,
-				),
-			).rejects.toThrow(messages.notFound);
-			await expect(
-				recordsService.deleteByUserId(member.id, groupDocument.id, kind),
-			).rejects.toThrow(messages.notFound);
-			await expect(
-				recordsService.getByUserId(member.id, groupDocument.id),
-			).resolves.toMatchObject({
-				data: { id: groupDocument.id, type: kind },
-			});
-
-			const lineItems = await db
-				.select()
-				.from(recordLineItemsTable)
-				.where(eq(recordLineItemsTable.documentId, groupDocument.id));
-
-			expect(lineItems).toHaveLength(1);
-			expect(lineItems[0]?.title).toBe("Rent");
-		});
-	});
+		},
+	);
 
 	describe("listByUserId budget scope", () => {
 		it("returns group records for the budget and skips personal ones", async () => {

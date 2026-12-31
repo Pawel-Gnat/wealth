@@ -31,6 +31,8 @@ const createRouter = (initialEntry: string) => {
 	);
 };
 
+const dateProbeSeen: string[] = [];
+
 const PaginationProbe = () => {
 	const { page, filters, setPage, setFilter, clearFilter, setParams } =
 		useUrlPagination(schemas);
@@ -59,6 +61,62 @@ const PaginationProbe = () => {
 			</button>
 			<button type="button" onClick={() => setParams({ page: 1, type: null })}>
 				clear-type-and-page
+			</button>
+		</>
+	);
+};
+
+const NormalizeProbe = () => {
+	const { filters, setParams } = useUrlPagination(schemas);
+	const [params] = useSearchParams();
+	const started = useRef(false);
+
+	useEffect(() => {
+		if (started.current) return;
+
+		started.current = true;
+		setParams({ limit: 30 });
+	}, [setParams]);
+
+	return (
+		<>
+			<span data-testid="limit">{filters.limit ?? ""}</span>
+			<span data-testid="search">{params.toString()}</span>
+		</>
+	);
+};
+
+const DateProbe = () => {
+	const { filters, setFilter } = useUrlPagination(dateSchemas, dateRelations);
+	const [params] = useSearchParams();
+	const search = params.toString();
+
+	if (dateProbeSeen.at(-1) !== search) dateProbeSeen.push(search);
+
+	return (
+		<>
+			<span data-testid="from">{filters.dateFrom ?? ""}</span>
+			<span data-testid="to">{filters.dateTo ?? ""}</span>
+			<span data-testid="search">{search}</span>
+			<button type="button" onClick={() => setFilter("dateFrom", "2026-12-01")}>
+				move-from
+			</button>
+		</>
+	);
+};
+
+const HistoryProbe = () => {
+	const { filters, setFilter } = useUrlPagination(schemas);
+	const navigate = useNavigate();
+
+	return (
+		<>
+			<span data-testid="type">{filters.type ?? ""}</span>
+			<button type="button" onClick={() => setFilter("type", "income")}>
+				set-income
+			</button>
+			<button type="button" onClick={() => navigate(-1)}>
+				back
 			</button>
 		</>
 	);
@@ -163,26 +221,6 @@ describe("useUrlPagination", () => {
 	});
 
 	it("keeps a filter written while an invalid url is normalized", async () => {
-		const NormalizeProbe = () => {
-			const { filters, setParams } = useUrlPagination(schemas);
-			const [params] = useSearchParams();
-			const started = useRef(false);
-
-			useEffect(() => {
-				if (started.current) return;
-
-				started.current = true;
-				setParams({ limit: 30 });
-			}, [setParams]);
-
-			return (
-				<>
-					<span data-testid="limit">{filters.limit ?? ""}</span>
-					<span data-testid="search">{params.toString()}</span>
-				</>
-			);
-		};
-
 		render(<NormalizeProbe />, {
 			wrapper: createRouter("/records?type=unknown"),
 		});
@@ -193,31 +231,7 @@ describe("useUrlPagination", () => {
 
 	it("removes an inverted date range in the same update", async () => {
 		const user = userEvent.setup();
-		const seen: string[] = [];
-		const DateProbe = () => {
-			const { filters, setFilter } = useUrlPagination(
-				dateSchemas,
-				dateRelations,
-			);
-			const [params] = useSearchParams();
-			const search = params.toString();
-
-			if (seen.at(-1) !== search) seen.push(search);
-
-			return (
-				<>
-					<span data-testid="from">{filters.dateFrom ?? ""}</span>
-					<span data-testid="to">{filters.dateTo ?? ""}</span>
-					<span data-testid="search">{search}</span>
-					<button
-						type="button"
-						onClick={() => setFilter("dateFrom", "2026-12-01")}
-					>
-						move-from
-					</button>
-				</>
-			);
-		};
+		dateProbeSeen.length = 0;
 
 		render(<DateProbe />, {
 			wrapper: createRouter(
@@ -232,7 +246,7 @@ describe("useUrlPagination", () => {
 		);
 		expect(screen.getByTestId("from")).toHaveTextContent("");
 		expect(screen.getByTestId("to")).toHaveTextContent("");
-		expect(seen).toEqual([
+		expect(dateProbeSeen).toEqual([
 			"dateFrom=2026-11-01&dateTo=2026-11-20&type=expense",
 			"type=expense",
 		]);
@@ -240,22 +254,6 @@ describe("useUrlPagination", () => {
 
 	it("restores filters when navigation goes back", async () => {
 		const user = userEvent.setup();
-		const HistoryProbe = () => {
-			const { filters, setFilter } = useUrlPagination(schemas);
-			const navigate = useNavigate();
-
-			return (
-				<>
-					<span data-testid="type">{filters.type ?? ""}</span>
-					<button type="button" onClick={() => setFilter("type", "income")}>
-						set-income
-					</button>
-					<button type="button" onClick={() => navigate(-1)}>
-						back
-					</button>
-				</>
-			);
-		};
 
 		render(<HistoryProbe />, {
 			wrapper: createRouter("/records?type=expense"),

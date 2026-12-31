@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -38,7 +38,7 @@ jobs:
       VITE_BACKEND_URL: ${{ secrets.VITE_BACKEND_URL }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Require VITE_BACKEND_URL
         run: |
@@ -79,7 +79,7 @@ jobs:
       NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Require deploy secrets
         run: |
@@ -93,7 +93,7 @@ jobs:
           exit "$missing"
 
       - name: Setup flyctl
-        uses: superfly/flyctl-actions/setup-flyctl@1.5
+        uses: superfly/flyctl-actions/setup-flyctl@1.6
 
       - name: Deploy API to Fly.io
         id: deploy_api
@@ -129,7 +129,7 @@ jobs:
       - name: Deploy web to Cloudflare Workers
         id: deploy_web
         working-directory: apps/web
-        run: pnpm dlx wrangler@4 deploy
+        run: pnpm dlx wrangler@4.177.0 deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

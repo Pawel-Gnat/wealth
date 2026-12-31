@@ -10,8 +10,8 @@
 		"test:bots": "playwright test --config playwright.bots.config.ts"
 	},
 	"devDependencies": {
-		"@faker-js/faker": "^10.5.0",
-		"@playwright/test": "^1.64.1",
+		"@faker-js/faker": "^10.6.0",
+		"@playwright/test": "^1.66.1",
 		"@repo/api": "workspace:*",
 		"@repo/common": "workspace:*",
 		"@repo/typescript-config": "workspace:*",

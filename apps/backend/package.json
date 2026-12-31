@@ -63,7 +63,7 @@
 		"@repo/biome-config": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
 		"@swc/core": "^1.16.32",
-		"@testcontainers/postgresql": "^11.14.0",
+		"@testcontainers/postgresql": "^12.2.4",
 		"@types/bcrypt": "^6.0.0",
 		"@types/cookie-parser": "^1.4.10",
 		"@types/express": "^5.0.6",
@@ -73,13 +73,13 @@
 		"@vitest/coverage-v8": "^5.1.2",
 		"drizzle-kit": "^0.31.11",
 		"source-map-support": "^0.5.21",
-		"testcontainers": "^11.14.0",
+		"testcontainers": "^12.2.4",
 		"ts-loader": "^9.5.2",
 		"ts-node": "^10.9.2",
 		"tsconfig-paths": "^4.2.0",
-		"tsx": "^4.21.0",
+		"tsx": "^4.23.18",
 		"typescript": "catalog:",
-		"unplugin-swc": "^1.5.1",
+		"unplugin-swc": "^2.0.0",
 		"vitest": "catalog:"
 	}
 }

@@ -2,7 +2,6 @@
 	"extends": "@repo/typescript-config/library.json",
 	"compilerOptions": {
 		"types": ["node"],
-		"baseUrl": ".",
 		"paths": {
 			"@/*": ["./src/*"]
 		}

@@ -43,8 +43,7 @@ export type ToggleGroupMultipleProps = ToggleGroupCommonProps &
 	ToggleGroupByType["multiple"];
 
 export type ToggleGroupProps =
-	| ToggleGroupSingleProps
-	| ToggleGroupMultipleProps;
+	ToggleGroupSingleProps | ToggleGroupMultipleProps;
 
 const GROUP_CLASS_NAME = "rounded-full bg-muted p-1 gap-1";
 const ITEM_CLASS_NAME = cn(
