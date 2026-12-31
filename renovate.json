@@ -1,0 +1,187 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": [
+		"config:recommended",
+		"workarounds:nodeDockerVersioning",
+		":semanticCommitTypeAll(build)",
+		":semanticCommitScopeDisabled"
+	],
+	"timezone": "Europe/Warsaw",
+	"schedule": ["* 0-5 * * 1"],
+	"automerge": false,
+	"minimumReleaseAge": "3 days",
+	"internalChecksFilter": "strict",
+	"rangeStrategy": "bump",
+	"pinDigests": false,
+	"lockFileMaintenance": {
+		"enabled": false
+	},
+	"prConcurrentLimit": 5,
+	"labels": ["dependencies"],
+	"assignees": ["Pawel-Gnat"],
+	"reviewers": ["Pawel-Gnat"],
+	"dependencyDashboard": {
+		"labels": ["dependencies"]
+	},
+	"ignoreUnstable": true,
+	"docker-compose": {
+		"enabled": false
+	},
+	"vulnerabilityAlerts": {
+		"enabled": true,
+		"automerge": false,
+		"minimumReleaseAge": "1 day"
+	},
+	"toolSettings": {
+		"minimumReleaseAgeExcludeSecurityUpdates": true
+	},
+	"hostRules": [
+		{
+			"matchHost": "npm.pkg.github.com",
+			"hostType": "npm",
+			"token": "{{ secrets.GITHUB_PACKAGES_TOKEN }}"
+		}
+	],
+	"customManagers": [
+		{
+			"customType": "regex",
+			"managerFilePatterns": ["/(^|/)Dockerfile$/"],
+			"matchStrings": [
+				"ghcr\\.io/pnpm/pnpm:(?<currentValue>[^\\s-]+)-alpine"
+			],
+			"depNameTemplate": "pnpm",
+			"datasourceTemplate": "npm",
+			"versioningTemplate": "npm"
+		},
+		{
+			"customType": "regex",
+			"managerFilePatterns": ["/^\\.github/workflows/release\\.yml$/"],
+			"matchStrings": ["wrangler@(?<currentValue>[^\\s]+)"],
+			"depNameTemplate": "wrangler",
+			"datasourceTemplate": "npm",
+			"versioningTemplate": "npm"
+		}
+	],
+	"packageRules": [
+		{
+			"description": "Ignore workspace protocol links",
+			"matchCurrentValue": "/^workspace:/",
+			"enabled": false
+		},
+		{
+			"description": "Dockerfile pnpm pin is handled by the custom manager",
+			"matchManagers": ["dockerfile"],
+			"matchPackageNames": ["ghcr.io/pnpm/pnpm"],
+			"enabled": false
+		},
+		{
+			"description": "Group all patch and minor updates",
+			"matchPackageNames": ["*"],
+			"matchUpdateTypes": ["minor", "patch"],
+			"groupName": "all non-major dependencies",
+			"groupSlug": "all-minor-patch"
+		},
+		{
+			"description": "Keep Node updates in a dedicated PR",
+			"matchDatasources": ["node-version"],
+			"groupName": "node"
+		},
+		{
+			"description": "Keep Node updates in a dedicated PR",
+			"matchPackageNames": ["@types/node"],
+			"groupName": "node"
+		},
+		{
+			"description": "Keep Node Docker image updates in a dedicated PR",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": ["node"],
+			"groupName": "node"
+		},
+		{
+			"description": "Group React major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": [
+				"react",
+				"react-dom",
+				"@types/react",
+				"@types/react-dom"
+			],
+			"groupName": "react"
+		},
+		{
+			"description": "Group NestJS major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["@nestjs/*"],
+			"groupName": "nestjs"
+		},
+		{
+			"description": "Group oRPC major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["@orpc/*"],
+			"groupName": "orpc"
+		},
+		{
+			"description": "Group Storybook major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["storybook", "@storybook/*"],
+			"groupName": "storybook"
+		},
+		{
+			"description": "Group Vitest major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["vitest", "@vitest/coverage-v8"],
+			"groupName": "vitest"
+		},
+		{
+			"description": "Group Tailwind major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["tailwindcss", "@tailwindcss/vite"],
+			"groupName": "tailwind"
+		},
+		{
+			"description": "Group Sentry major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["@sentry/browser", "@sentry/node"],
+			"groupName": "sentry"
+		},
+		{
+			"description": "Group Logtail major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["@logtail/browser", "@logtail/node"],
+			"groupName": "logtail"
+		},
+		{
+			"description": "Group Testcontainers major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": [
+				"testcontainers",
+				"@testcontainers/postgresql"
+			],
+			"groupName": "testcontainers"
+		},
+		{
+			"description": "Group Drizzle major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["drizzle-orm", "drizzle-kit"],
+			"groupName": "drizzle"
+		},
+		{
+			"description": "Group i18n major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["i18next", "react-i18next"],
+			"groupName": "i18n"
+		},
+		{
+			"description": "Group Postgres major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["pg", "@types/pg"],
+			"groupName": "postgres"
+		},
+		{
+			"description": "Group pnpm major updates",
+			"matchUpdateTypes": ["major"],
+			"matchPackageNames": ["pnpm"],
+			"groupName": "pnpm"
+		}
+	]
+}
