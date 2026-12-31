@@ -1,5 +1,5 @@
 import { PAGE_SIZES } from "@repo/api/constants";
-import type { Table } from "@tanstack/react-table";
+import type { RowData } from "@tanstack/react-table";
 import { useTranslation } from "react-i18next";
 import {
 	Select,
@@ -11,12 +11,15 @@ import {
 import { Button } from "../button";
 import { Icon } from "../icons";
 import { Text } from "../typography";
+import type { DataTableInstance } from "./table";
 
-type PaginationProps<TData> = {
-	table: Table<TData>;
+type PaginationProps<TData extends RowData> = {
+	table: DataTableInstance<TData>;
 };
 
-export const Pagination = <TData,>({ table }: PaginationProps<TData>) => {
+export const Pagination = <TData extends RowData>({
+	table,
+}: PaginationProps<TData>) => {
 	const { t } = useTranslation();
 
 	return (
@@ -24,13 +27,13 @@ export const Pagination = <TData,>({ table }: PaginationProps<TData>) => {
 			<div className="flex items-center gap-2">
 				<Text size="xs">{t("pagination.rows-per-page", { ns: "common" })}</Text>
 				<Select
-					value={`${table.getState().pagination.pageSize}`}
+					value={`${table.state.pagination.pageSize}`}
 					onValueChange={(value) => {
 						table.setPageSize(Number(value));
 					}}
 				>
 					<SelectTrigger>
-						<SelectValue placeholder={table.getState().pagination.pageSize} />
+						<SelectValue placeholder={table.state.pagination.pageSize} />
 					</SelectTrigger>
 					<SelectContent side="top">
 						{PAGE_SIZES.map((pageSize) => (
@@ -44,7 +47,7 @@ export const Pagination = <TData,>({ table }: PaginationProps<TData>) => {
 			<div className="flex items-center gap-2 flex-wrap">
 				<Text size="xs">
 					{t("pagination.page", { ns: "common" })}{" "}
-					{table.getState().pagination.pageIndex + 1}{" "}
+					{table.state.pagination.pageIndex + 1}{" "}
 					{t("pagination.of", { ns: "common" })} {table.getPageCount()}
 				</Text>
 

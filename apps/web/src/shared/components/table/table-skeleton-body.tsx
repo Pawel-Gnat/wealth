@@ -1,16 +1,17 @@
-import type { Table } from "@tanstack/react-table";
+import type { RowData } from "@tanstack/react-table";
 import { TableCell, TableRow } from "@/shared/lib/ui/table";
 import { Skeleton } from "../skeleton";
+import type { DataTableInstance } from "./table";
 
 const SKELETON_ROW_COUNT = 10;
 
-type DataTableSkeletonBodyProps<TData> = {
-	table: Table<TData>;
+type DataTableSkeletonBodyProps<TData extends RowData> = {
+	table: DataTableInstance<TData>;
 	rowCount?: number;
 	rowKeyPrefix?: string;
 };
 
-export const DataTableSkeletonBody = <TData,>({
+export const DataTableSkeletonBody = <TData extends RowData>({
 	table,
 	rowCount = SKELETON_ROW_COUNT,
 	rowKeyPrefix = "skeleton-row",
@@ -22,7 +23,7 @@ export const DataTableSkeletonBody = <TData,>({
 
 	return rowKeys.map((rowKey) => (
 		<TableRow key={rowKey}>
-			{table.getVisibleFlatColumns().map((column) => (
+			{table.getAllFlatColumns().map((column) => (
 				<TableCell
 					key={`${rowKey}-${column.id}`}
 					className={column.columnDef.meta?.className}

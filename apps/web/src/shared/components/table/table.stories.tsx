@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Table } from "./table";
+import { type DataTableFeatures, Table } from "./table";
 
 type Row = {
 	item: string;
@@ -22,7 +22,7 @@ const cursorRows: Row[] = Array.from({ length: 12 }, (_, index) => ({
 
 const useColumns = () => {
 	const { t } = useTranslation();
-	const columns: ColumnDef<Row>[] = [
+	const columns: ColumnDef<DataTableFeatures, Row>[] = [
 		{
 			accessorKey: "item",
 			header: t("common.item", { ns: "common" }),

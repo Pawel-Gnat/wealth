@@ -1,1 +1,1 @@
-export { Table } from "./table";
+export { type DataTableFeatures, type DataTableInstance, Table } from "./table";

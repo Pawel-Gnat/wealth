@@ -1,11 +1,14 @@
 import { DEFAULT_PAGE_SIZE } from "@repo/api/constants";
 import {
 	type ColumnDef,
-	getCoreRowModel,
-	getPaginationRowModel,
+	createPaginatedRowModel,
 	type PaginationState,
+	type ReactTable,
+	type RowData,
+	rowPaginationFeature,
+	tableFeatures,
 	type Updater,
-	useReactTable,
+	useTable,
 } from "@tanstack/react-table";
 import { cn } from "cn";
 import type { CSSProperties } from "react";
@@ -18,8 +21,16 @@ import { DataTableHeader } from "./table-header";
 import { DataTableRows } from "./table-rows";
 import { DataTableSkeletonBody } from "./table-skeleton-body";
 
+export const dataTableFeatures = tableFeatures({
+	columnMeta: {} as { className?: string },
+	rowPaginationFeature,
+	paginatedRowModel: createPaginatedRowModel(),
+});
+
+export type DataTableFeatures = typeof dataTableFeatures;
+
 declare module "@tanstack/react-table" {
-	interface ColumnMeta<TData, TValue> {
+	interface ColumnMeta<TFeatures, TData, TValue> {
 		className?: string;
 	}
 }
@@ -29,8 +40,8 @@ const resolveUpdater = (
 	current: PaginationState,
 ) => (typeof updater === "function" ? updater(current) : updater);
 
-type DataTableProps<TData, TValue> = {
-	columns: ColumnDef<TData, TValue>[];
+type DataTableProps<TData extends RowData> = {
+	columns: ColumnDef<DataTableFeatures, TData>[];
 	data: TData[];
 	isLoading: boolean;
 	noResultsTitle: string;
@@ -43,7 +54,7 @@ type DataTableProps<TData, TValue> = {
 	scroll?: TableScroll;
 };
 
-export const Table = <TData, TValue>({
+export const Table = <TData extends RowData>({
 	columns,
 	data,
 	isLoading,
@@ -55,7 +66,7 @@ export const Table = <TData, TValue>({
 	pageCount,
 	onPaginationChange,
 	scroll,
-}: DataTableProps<TData, TValue>) => {
+}: DataTableProps<TData>) => {
 	const onSentinelRef = useTableScroll(scroll);
 	const pageIndex = Math.max(0, page - 1);
 	const serverPaged =
@@ -66,10 +77,10 @@ export const Table = <TData, TValue>({
 		pageSize,
 	};
 
-	const table = useReactTable({
+	const table = useTable({
+		features: dataTableFeatures,
 		data,
 		columns,
-		getCoreRowModel: getCoreRowModel(),
 		...(serverPaged
 			? {
 					manualPagination: true,
@@ -90,8 +101,8 @@ export const Table = <TData, TValue>({
 					},
 				}
 			: scrolled
-				? {}
-				: { getPaginationRowModel: getPaginationRowModel() }),
+				? { manualPagination: true }
+				: {}),
 	});
 
 	return (
@@ -154,3 +165,8 @@ export const Table = <TData, TValue>({
 		</div>
 	);
 };
+
+export type DataTableInstance<TData extends RowData> = ReactTable<
+	DataTableFeatures,
+	TData
+>;

@@ -1,13 +1,14 @@
-import { flexRender, type Table } from "@tanstack/react-table";
+import { flexRender, type RowData } from "@tanstack/react-table";
 import { cn } from "cn";
 import { TableHead, TableHeader, TableRow } from "@/shared/lib/ui/table";
+import type { DataTableInstance } from "./table";
 
-type DataTableHeaderProps<TData> = {
-	table: Table<TData>;
+type DataTableHeaderProps<TData extends RowData> = {
+	table: DataTableInstance<TData>;
 	className?: string;
 };
 
-export const DataTableHeader = <TData,>({
+export const DataTableHeader = <TData extends RowData>({
 	table,
 	className,
 }: DataTableHeaderProps<TData>) => {

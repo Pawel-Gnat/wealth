@@ -1,6 +1,7 @@
 import type { Audit, User } from "@repo/api/types";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
+import type { DataTableFeatures } from "@/shared/components";
 import { Text } from "@/shared/components";
 import { formatAuditDateTime } from "../helpers/format-audit-date-time";
 import { formatAuditDetails } from "../helpers/format-audit-details";
@@ -16,7 +17,7 @@ export const auditColumns = ({
 	t,
 	language,
 	users,
-}: AuditColumnsProps): ColumnDef<Audit>[] => [
+}: AuditColumnsProps): ColumnDef<DataTableFeatures, Audit>[] => [
 	{
 		accessorKey: "createdAt",
 		meta: { className: "w-0 min-w-max whitespace-nowrap" },

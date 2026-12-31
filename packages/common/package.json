@@ -35,7 +35,7 @@
 	},
 	"dependencies": {
 		"@repo/api": "workspace:*",
-		"i18next": "^26.0.5"
+		"i18next": "^27.2.17"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "catalog:",
