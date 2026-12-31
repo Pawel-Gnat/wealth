@@ -24,7 +24,7 @@ export const signupAsUser = async (
 	await page.getByRole('tab', { name: signupText }).click()
 	await page.getByLabel(emailLabel).fill(email)
 	await page.getByLabel(passwordLabel, { exact: true }).fill(password)
-	await page.getByLabel(confirmPasswordLabel).fill(password)
+	await page.getByLabel(confirmPasswordLabel, { exact: true }).fill(password)
 
 	await page.getByRole('button', { name: signupButton }).click()
 	await expect(page.getByRole('button', { name: getI18nText('common', 'action.signin') })).toBeVisible({

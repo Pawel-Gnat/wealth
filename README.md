@@ -38,7 +38,7 @@ Group budgets and invitations waiting for acceptance.
 
 ## Stack
 
-pnpm and Turborepo monorepo on Node 22.
+pnpm and Turborepo monorepo on Node 26.
 
 - **Web.** React, Vite, React Router, TanStack Query, Tailwind CSS, and shadcn/ui.
 - **API.** NestJS and oRPC. Request and response schemas live in `@repo/api` (Zod). Persistence is Drizzle ORM on PostgreSQL.
@@ -59,15 +59,16 @@ pnpm and Turborepo monorepo on Node 22.
 
 ## Requirements
 
-- Node.js `>= 22.24.0` (`.nvmrc` pins `22.24.0`)
-- pnpm `10.33.0` (`packageManager` in the root `package.json`)
+- Node.js `>= 26.15.1` (`.nvmrc` pins `26.15.1`)
+- pnpm `12.31.0` (`packageManager` in the root `package.json`)
 - Docker, for local PostgreSQL, Redis, and MinIO
 
 ## Local development
 
-`pnpm install` reads a private package from GitHub Packages. Export `NODE_AUTH_TOKEN` (a token that can read `@pawel-gnat` packages) before installing:
+`pnpm install` reads a private package from GitHub Packages. Save a token that can read `@pawel-gnat` packages in the user-level pnpm auth file, then install:
 
 ```bash
+pnpm config set //npm.pkg.github.com/:_authToken "$NODE_AUTH_TOKEN"
 pnpm install
 ```
 

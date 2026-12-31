@@ -1,7 +1,7 @@
 import { BUDGET_EVENTS, RECORD_EVENTS } from "@repo/api/events";
 import type { Notification } from "@repo/api/types";
 import { describe, expect, it } from "vitest";
-import { APP_ROUTES } from "@/app/router";
+import { APP_ROUTES } from "@/app/routes";
 import { notificationHref } from "./notification-href";
 
 const budgetNotification = (

@@ -6,6 +6,7 @@ import {
 import type { ColumnDef } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
 import { Link } from "react-router";
+import type { DataTableFeatures } from "@/shared/components";
 import {
 	Avatar,
 	Badge,
@@ -28,7 +29,7 @@ export const recordColumns = ({
 	language,
 	getViewPath,
 	showOwner,
-}: RecordColumnsProps): ColumnDef<RecordListItem>[] => {
+}: RecordColumnsProps): ColumnDef<DataTableFeatures, RecordListItem>[] => {
 	return [
 		...(showOwner
 			? [
@@ -58,7 +59,7 @@ export const recordColumns = ({
 								/>
 							);
 						},
-					} satisfies ColumnDef<RecordListItem>,
+					} satisfies ColumnDef<DataTableFeatures, RecordListItem>,
 				]
 			: []),
 		{

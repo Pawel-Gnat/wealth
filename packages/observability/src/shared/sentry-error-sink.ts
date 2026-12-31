@@ -9,7 +9,19 @@ type SentryClient = {
 	init: (options: {
 		dsn: string;
 		environment: string;
-		sendDefaultPii: boolean;
+		dataCollection: {
+			userInfo: boolean;
+			cookies: boolean;
+			httpHeaders: {
+				request: { deny: string[] };
+				response: { deny: string[] };
+			};
+			httpBodies: [];
+			urlQueryParams: { deny: string[] };
+			genAI: { inputs: boolean; outputs: boolean };
+			databaseQueryData: boolean;
+			graphQL: { document: boolean; variables: boolean };
+		};
 		tracesSampleRate: number;
 	}) => void;
 	withScope: (callback: (scope: SentryScope) => void) => void;
@@ -25,7 +37,19 @@ export const createSentryErrorSink = (
 	Sentry.init({
 		dsn: config.errorsDsn,
 		environment: config.environment,
-		sendDefaultPii: false,
+		dataCollection: {
+			userInfo: false,
+			cookies: false,
+			httpHeaders: {
+				request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+				response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+			},
+			httpBodies: [],
+			urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+			genAI: { inputs: false, outputs: false },
+			databaseQueryData: false,
+			graphQL: { document: false, variables: false },
+		},
 		tracesSampleRate: 0,
 	});
 

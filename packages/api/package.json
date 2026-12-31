@@ -43,7 +43,7 @@
 		"check-types": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@orpc/contract": "^1.14.0",
+		"@orpc/contract": "^1.17.4",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

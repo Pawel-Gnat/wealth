@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.4.11/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
 	"extends": ["@repo/biome-config/biome"],
 	"overrides": [
 		{
@@ -13,6 +13,10 @@
 			"formatter": { "enabled": false },
 			"linter": { "enabled": false },
 			"assist": { "enabled": false }
+		},
+		{
+			"includes": ["public/**/*.svg"],
+			"linter": { "enabled": false }
 		}
 	],
 	"vcs": {
@@ -27,7 +31,7 @@
 			"react": "recommended"
 		},
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"correctness": {
 				"noUnusedVariables": "warn",
 				"noUnusedImports": {
@@ -47,16 +51,16 @@
 				"noExplicitAny": "warn"
 			},
 			"complexity": {
-				"recommended": true
+				"preset": "recommended"
 			},
 			"a11y": {
-				"recommended": true
+				"preset": "recommended"
 			},
 			"performance": {
-				"recommended": true
+				"preset": "recommended"
 			},
 			"security": {
-				"recommended": true
+				"preset": "recommended"
 			},
 			"style": {
 				"useConst": {

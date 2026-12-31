@@ -29,10 +29,10 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@logtail/browser": "^0.5.8",
-		"@logtail/node": "^0.5.8",
-		"@sentry/browser": "^9.47.1",
-		"@sentry/node": "^9.47.1"
+		"@logtail/browser": "^0.6.1",
+		"@logtail/node": "^0.6.1",
+		"@sentry/browser": "^11.29.0",
+		"@sentry/node": "^11.29.0"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "catalog:",

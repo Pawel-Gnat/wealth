@@ -14,12 +14,12 @@
 	"devDependencies": {
 		"@biomejs/biome": "catalog:",
 		"@pawel-gnat/ai-toolkit": "^0.2.3",
-		"lefthook": "^2.1.10",
-		"turbo": "^2.9.6",
+		"lefthook": "^2.3.3",
+		"turbo": "^2.11.18",
 		"typescript": "catalog:"
 	},
-	"packageManager": "pnpm@10.33.0",
+	"packageManager": "pnpm@12.31.0",
 	"engines": {
-		"node": ">=22.24.0"
+		"node": ">=26.15.1"
 	}
 }
