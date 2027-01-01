@@ -1,6 +1,7 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+minimumReleaseAge: 4320
 allowBuilds:
   '@nestjs/core': true
   '@pawel-gnat/ai-toolkit': true
